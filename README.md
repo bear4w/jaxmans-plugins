@@ -59,10 +59,6 @@ Warns you before opening a link that looks like a scam: fake Nitro or Steam gift
 
 Hides join, boost, pin and other system messages in chat. Pick which ones in the settings.
 
-## Hide Blocked
-
-Fully hides blocked and ignored people: their messages, replies to their messages, and their typing. Pick what to hide in the settings.
-
 ## Calm GIFs
 
 Stops GIFs posted by bots from lagging your phone, which helps most on older devices. Show them still (first frame only) or keep them moving but loaded smaller. You can include webhooks or everyone's GIFs in the settings.

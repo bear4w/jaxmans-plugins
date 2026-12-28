@@ -954,7 +954,28 @@ function restyle(result: any) {
 		// No icon found: put the voice icon in as the button's content.
 		swapped = React.cloneElement(result as any, {}, h(SpeakerIcon, { color: ICON_COLOR }))
 	}
-	return React.cloneElement(swapped as any, { onPress: openMain, disabled: false, accessibilityLabel: 'Voice changer', accessibilityHint: 'Opens voices and effects' })
+	return React.cloneElement(takeOverPress(swapped) as any, { onPress: openMain, disabled: false, accessibilityLabel: 'Voice changer', accessibilityHint: 'Opens voices and effects' })
+}
+
+/**
+ * Newer Discord wraps the Soundboard button, so its tap handler sits on an inner element rather
+ * than the outside. Every tap handler in the copied button is pointed at the voice changer, so
+ * tapping it can never open the Soundboard.
+ */
+const PRESS_PROPS = /^on(Press|PressIn|PressOut|LongPress|Click)$/
+function takeOverPress(el: any, depth = 0): any {
+	if (!React.isValidElement(el) || depth > 8) return el
+	const p: any = el.props ?? {}
+	const extra: any = {}
+	for (const k of Object.keys(p)) {
+		if (!PRESS_PROPS.test(k) || typeof p[k] !== 'function') continue
+		// One tap opens the voice changer; the other press events do nothing.
+		extra[k] = k === 'onPress' || k === 'onClick' ? openMain : () => {}
+	}
+	const kids = p.children
+	if (React.isValidElement(kids)) return React.cloneElement(el as any, extra, takeOverPress(kids, depth + 1))
+	if (Array.isArray(kids)) return React.cloneElement(el as any, extra, ...kids.map((k: any) => takeOverPress(k, depth + 1)))
+	return Object.keys(extra).length ? React.cloneElement(el as any, extra) : el
 }
 
 /** Settings page: a way in that never depends on the call bar. */
