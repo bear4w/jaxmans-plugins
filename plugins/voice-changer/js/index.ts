@@ -93,6 +93,10 @@ function SliderCard(props: {
 	hint?: string
 	onChange: (v: number) => void
 }) {
+	// One tap moves about 1/20 of the range, in whole steps.
+	const jump = Math.max(1, Math.round((props.max - props.min) / 20 / props.step)) * props.step
+	const step = (direction: number) =>
+		props.onChange(Math.min(props.max, Math.max(props.min, props.value + direction * jump)))
 	return h(
 		D.Card,
 		null,
@@ -103,17 +107,12 @@ function SliderCard(props: {
 			h(D.Text, { variant: 'text-md/normal', color: 'text-muted' }, props.valueText),
 		),
 		props.hint ? h(D.Text, { variant: 'text-xs/normal', color: 'text-muted', style: { marginTop: 2 } }, props.hint) : null,
-		// The slider gets its own row so its knob never sits on the label.
+		// Buttons instead of a slider: the slider didn't respond on Discord 358.15.
 		h(
 			ReactNative.View,
-			{ style: { marginTop: 12, height: 36, justifyContent: 'center' } },
-			h(D.Slider, {
-				value: props.value,
-				minimumValue: props.min,
-				maximumValue: props.max,
-				step: props.step,
-				onValueChange: props.onChange,
-			}),
+			{ style: { flexDirection: 'row', gap: 12, marginTop: 12 } },
+			h(D.Button, { text: '\u2212', variant: 'secondary', grow: true, onPress: () => step(-1) }),
+			h(D.Button, { text: '+', variant: 'secondary', grow: true, onPress: () => step(1) }),
 		),
 	)
 }
