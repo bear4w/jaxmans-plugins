@@ -1,0 +1,115 @@
+{
+  "_how_to_edit": "Move items between columns or add new ones. status: done, doing, planned, blocked (Can't be done). Push to main and the site updates.",
+  "items": [
+    {
+      "title": "Voice Changer",
+      "status": "done",
+      "note": "14 voices, fine-tune sliders, presets with share codes, Hear yourself, play into call."
+    },
+    {
+      "title": "Custom Home Icon",
+      "status": "done",
+      "note": "Any image or GIF as the home button, upload or link."
+    },
+    {
+      "title": "Recent Activity",
+      "status": "done",
+      "note": "PC-style recent activity cards on mobile profiles."
+    },
+    {
+      "title": "Birthdays",
+      "status": "done",
+      "note": "Friends' birthdays with a reminder on the day."
+    },
+    {
+      "title": "Voice builder",
+      "status": "done",
+      "note": "Mix 8 effects plus bass and treble into your own voice, share it with a code."
+    },
+    {
+      "title": "Shop Search",
+      "status": "done",
+      "note": "Search the Discord Shop instead of scrolling."
+    },
+    {
+      "title": "Activity Players",
+      "status": "done",
+      "note": "Hold a channel with an activity running to see who's playing."
+    },
+    {
+      "title": "User Tags",
+      "status": "done",
+      "note": "Your own tags next to people's names in chat, plus optional staff tags (Owner, Admin, Manager, Mod)."
+    },
+    {
+      "title": "Smooth Stickers",
+      "status": "done",
+      "note": "Stops the sticker picker lagging. Animated stickers load lighter, or switch them off."
+    },
+    {
+      "title": "Bad mic voice",
+      "status": "done",
+      "note": "Blown-out \"funny mic\" with a bit of walkie-talkie."
+    },
+    {
+      "title": "Link Check",
+      "status": "done",
+      "note": "Warns before opening links that look like scams."
+    },
+    {
+      "title": "Exact Time",
+      "status": "done",
+      "note": "Full date and time on messages."
+    },
+    {
+      "title": "Hide Words",
+      "status": "done",
+      "note": "Hides messages with words you choose behind a spoiler."
+    },
+    {
+      "title": "Clean Links",
+      "status": "done",
+      "note": "Removes tracking junk from links you send."
+    },
+    {
+      "title": "Clean Chat",
+      "status": "done",
+      "note": "Hides join, boost and other system messages."
+    },
+    {
+      "title": "Calm GIFs",
+      "status": "doing",
+      "note": "Stops GIFs from bots lagging your phone."
+    },
+    {
+      "title": "Hide Blocked",
+      "status": "done",
+      "note": "Moved into the official Hide Blocked Messages plugin that comes with Valenced."
+    },
+    {
+      "title": "Quiet Hours",
+      "status": "done",
+      "note": "Do Not Disturb at the times you pick."
+    },
+    {
+      "title": "Sound like a clip",
+      "status": "planned",
+      "note": "AI voice from a recording (with permission)."
+    },
+    {
+      "title": "Theme Maker",
+      "status": "planned",
+      "note": "Make and switch themes on your phone with Discord's own color picker. No repo needed."
+    },
+    {
+      "title": "Custom icons",
+      "status": "planned",
+      "note": "Swap more of Discord's icons for your own images."
+    },
+    {
+      "title": "Full Images",
+      "status": "blocked",
+      "note": "Discord crops image previews in its built-in app code, which plugins can't reach."
+    }
+  ]
+}
