@@ -41,7 +41,9 @@ object Overlay {
     /** Where a window gets added: over all apps, or only on top of Discord's own screen. */
     private class Host(val wm: WindowManager, val type: Int, val token: IBinder?)
 
-    private var view: View? = null
+    @Volatile private var view: View? = null
+    @Volatile private var step = "not started"
+    @Volatile private var runs = 0
     private var shownIn: Host? = null
     private var tick: Runnable? = null
     private var guard: Runnable? = null
@@ -59,7 +61,7 @@ object Overlay {
         error.isNotEmpty() -> error
         !Settings.canDrawOverlays(ctx) -> "Shows only inside Discord until you allow \"display over other apps\""
         view?.isShown == true -> "Button is on screen at $x, $y"
-        else -> "Adding the button\u2026"
+        else -> "Not shown yet. step=$step, runs=$runs, view=${view != null}, attached=${view?.isAttachedToWindow}, visibility=${view?.windowVisibility}"
     }
 
     /** Returns "" on success, or what the user needs to do. */
@@ -78,7 +80,8 @@ object Overlay {
 
     fun sync(ctx: Context) {
         val app = ctx.applicationContext
-        main.post {
+        step = "queued"
+        val job = Runnable {
             if (guard == null) {
                 val r = object : Runnable {
                     override fun run() {
@@ -91,6 +94,9 @@ object Overlay {
             }
             refresh(app)
         }
+        // Run right away when already on the UI thread, otherwise hand it over.
+        if (Looper.myLooper() == Looper.getMainLooper()) job.run()
+        else if (!main.post(job)) step = "UI thread refused the job"
     }
 
     /** Removes it after any pending sync, for when the plugin is turned off. */
@@ -105,6 +111,8 @@ object Overlay {
 
     /** The one place that decides whether the window should exist. */
     private fun refresh(app: Context) {
+        runs++
+        step = "refresh"
         runCatching {
             if (!isOn(app) || !inCall(app)) {
                 remove(app)
@@ -129,13 +137,7 @@ object Overlay {
     private fun host(app: Context): Host? {
         if (Settings.canDrawOverlays(app)) {
             val type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            // Android 11+ wants overlay windows to come from a window context.
-            val ctx = if (Build.VERSION.SDK_INT >= 30) {
-                val display = (app.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
-                    .getDisplay(Display.DEFAULT_DISPLAY)
-                app.createDisplayContext(display).createWindowContext(type, null)
-            } else app
-            return Host(wm(ctx), type, null)
+            return Host(wm(app), type, null)
         }
         val act = VoicePanel.attachedActivity()?.takeIf { !it.isFinishing && !it.isDestroyed } ?: return null
         val token = act.window?.decorView?.windowToken ?: return null
@@ -145,12 +147,15 @@ object Overlay {
     /** Swaps whatever is on screen for [v]. */
     private fun show(app: Context, v: View, width: Int, height: Int, atX: Int, atY: Int): WindowManager.LayoutParams {
         remove(app)
+        step = "creating window"
         val h = host(app) ?: throw IllegalStateException("Discord's screen isn't ready")
         val p = WindowManager.LayoutParams(
             width, height, h.type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
         ).also { it.gravity = Gravity.TOP or Gravity.START; it.x = atX; it.y = atY; it.token = h.token }
+        step = "addView"
         h.wm.addView(v, p)
+        step = "added"
         view = v
         shownIn = h
         error = ""
