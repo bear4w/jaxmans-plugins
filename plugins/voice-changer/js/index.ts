@@ -801,7 +801,7 @@ function SoundpadSheet() {
 			null,
 			h(D.TableSwitchRow, {
 				label: 'Floating button',
-				subLabel: s.overlayProblem || 'Opens the soundpad over other apps',
+				subLabel: s.overlayProblem || 'Opens the soundpad over other apps during a call',
 				value: s.overlay,
 				onValueChange: (on: boolean) => pad('overlay', on),
 			}),
