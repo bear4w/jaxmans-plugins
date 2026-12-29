@@ -22,6 +22,7 @@ const D: any = Design
 // ------------------------------------------------------------------ bridge
 
 type Music = { state: string; title: string; positionMs: number; durationMs: number; volume: number; error: string }
+type Pad = { name: string; startMs: number; endMs: number }
 type VcState = {
 	preset: number
 	title: string
@@ -42,6 +43,7 @@ type VcState = {
 	more: number[]
 	presets: { name: string; active: boolean }[]
 	music: Music
+	pads: Pad[]
 }
 
 const call = (name: string, args: any[] = []): any => {
@@ -180,6 +182,12 @@ function MainSheet() {
 				subLabel: s.music.state !== 'Idle' ? `♪ ${s.music.title}` : 'Play a song from your phone to everyone',
 				arrow: true,
 				onPress: () => open(MusicSheet, 'voice-changer-music'),
+			}),
+			h(D.TableRow, {
+				label: 'Soundpad',
+				subLabel: 'Buttons for your own sounds and song clips',
+				arrow: true,
+				onPress: () => open(SoundpadSheet, 'voice-changer-soundpad'),
 			}),
 		),
 		h(D.Button, {
@@ -599,6 +607,98 @@ function MusicSheet() {
 			onChange: (v: number) => music('volume', v / 100),
 		}),
 	)
+}
+
+// "1:23" or "83" -> milliseconds. Empty is 0; anything else is null.
+const parseTime = (t: string): number | null => {
+	const v = t.trim()
+	if (!v) return 0
+	const m = v.match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/)
+	return m ? Math.round((Number(m[1] ?? 0) * 60 + Number(m[2])) * 1000) : null
+}
+
+function SoundpadSheet() {
+	const [s, refresh] = useVc()
+	const [editing, setEditing] = React.useState(false)
+	if (!s) return Sheet('Soundpad', undefined)
+	const pad = (...args: any[]) => {
+		const err = call('soundpad', args)
+		if (err) toast(err)
+		refresh()
+	}
+	const pads = s.pads ?? []
+	const rows: any[] = []
+	for (let r = 0; r < pads.length; r += 2) {
+		rows.push(
+			h(
+				D.Stack,
+				{ key: `r${r}`, direction: 'horizontal', spacing: 8 },
+				...pads.slice(r, r + 2).map((p, n) =>
+					h(D.Button, {
+						key: `b${r + n}`,
+						text: editing ? `✎ ${p.name}` : p.name,
+						variant: 'secondary',
+						grow: true,
+						onPress: () =>
+							editing
+								? AlertActionCreators.openAlert('voice-changer-pad', h(PadAlert, { index: r + n, pad: p, refresh }))
+								: pad('play', r + n),
+					}),
+				),
+			),
+		)
+	}
+	return Sheet(
+		'Soundpad',
+		s.music.state !== 'Idle' ? `♪ ${s.music.title} · ${fmt(s.music.positionMs)}` : 'Tap a sound to play it into the call',
+		...rows,
+		h(
+			D.Stack,
+			{ direction: 'horizontal', spacing: 8 },
+			h(D.Button, { text: 'Add sound', variant: 'primary', grow: true, onPress: () => pad('add') }),
+			h(D.Button, { text: editing ? 'Done' : 'Edit', variant: 'secondary', disabled: !pads.length, onPress: () => setEditing(!editing) }),
+			h(D.Button, { text: 'Stop', variant: 'secondary', disabled: s.music.state === 'Idle', onPress: () => call('music', ['stop']) }),
+		),
+	)
+}
+
+/** Rename a pad, set its start and end time, copy it or delete it. */
+function PadAlert({ index, pad, refresh }: { index: number; pad: Pad; refresh: () => void }) {
+	const [name, setName] = React.useState(pad.name)
+	const [start, setStart] = React.useState(pad.startMs ? fmt(pad.startMs) : '')
+	const [end, setEnd] = React.useState(pad.endMs ? fmt(pad.endMs) : '')
+	const close = () => AlertActionCreators.dismissAlert('voice-changer-pad')
+	const run = (...args: any[]) => {
+		const err = call('soundpad', args)
+		if (err) toast(err)
+		refresh()
+		close()
+	}
+	const save = () => {
+		const a = parseTime(start)
+		const b = parseTime(end)
+		if (a === null || b === null || (b > 0 && b <= a)) return toast('Use times like 1:23, with the end after the start')
+		run('edit', index, name, a, b)
+	}
+	return h(D.AlertModal, {
+		title: 'Edit sound',
+		content: 'Name, start time, end time. Leave times empty to play the whole thing.',
+		extraContent: h(
+			D.Stack,
+			{ spacing: 8 },
+			h(D.TextInput, { placeholder: 'Name', maxLength: 24, value: name, onChange: setName }),
+			h(D.TextInput, { placeholder: 'Start, e.g. 0:45', value: start, onChange: setStart }),
+			h(D.TextInput, { placeholder: 'End, e.g. 1:10', value: end, onChange: setEnd }),
+		),
+		actions: h(
+			D.Stack,
+			{ spacing: 8 },
+			h(D.AlertActionButton, { text: 'Save', variant: 'primary', onPress: save }),
+			h(D.AlertActionButton, { text: 'Make a copy', variant: 'secondary', onPress: () => run('copy', index) }),
+			h(D.AlertActionButton, { text: 'Delete', variant: 'destructive', onPress: () => run('delete', index) }),
+			h(D.AlertActionButton, { text: 'Cancel', variant: 'secondary', onPress: close }),
+		),
+	})
 }
 
 /** Paste box for a friend's voice code. Fills itself in if a code is already copied. */
@@ -1065,6 +1165,7 @@ declare module '@valenced/modules/native' {
 		'jaxman.voicechanger.reset': [args: [], returnValue: string]
 		'jaxman.voicechanger.setMonitor': [args: [on: boolean], returnValue: string]
 		'jaxman.voicechanger.music': [args: any[], returnValue: string]
+		'jaxman.voicechanger.soundpad': [args: any[], returnValue: string]
 		'jaxman.voicechanger.presets': [args: any[], returnValue: string]
 	}
 }
