@@ -1,0 +1,352 @@
+{
+  "format": 1,
+  "name": "Jaxman's Plugins",
+  "description": "Voice Changer, Custom Home Icon, Recent Activity, Birthdays, Shop Search, Smooth Stickers, User Tags, Activity Players, Clean Links, Link Check, Clean Chat, Calm GIFs, Quiet Hours, Hide Words and Exact Time for Valenced.",
+  "plugins": {
+    "jaxman.activityplayers": {
+      "name": "Activity Players",
+      "description": "See who's in an activity (like Wordle): hold the channel and tap See who's playing, or tap the activity icon.",
+      "author": "jaxman1306 (https://github.com/sugar-stained)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.activityplayers@1.0.0.zip",
+          "sha256": "d252d2635374c1cca9b0c6c094f64ec528179782d6ed8c068e12f831f5df0f00",
+          "size": 3463,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "jaxman.birthdays": {
+      "name": "Birthdays",
+      "description": "Save your friends' birthdays and get a reminder in Discord on the day. Kept only on your phone.",
+      "author": "jaxman1306 (https://github.com/sugar-stained)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.birthdays@1.0.0.zip",
+          "sha256": "509c61a784bc93dc160d0d85d481804f9636cd6b493eace5ba472dca6f5802e1",
+          "size": 3024,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "jaxman.calmgifs": {
+      "name": "Calm GIFs",
+      "description": "Stops GIFs from bots lagging your phone: shows them still, or loads them smaller.",
+      "author": "jaxman1306 (https://github.com/sugar-stained)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.calmgifs@1.0.0.zip",
+          "sha256": "5959e23ee7e70bfd9954155832a897975cad3175b9d51055395e2e6406e0ef9a",
+          "size": 2335,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "jaxman.cleanchat": {
+      "name": "Clean Chat",
+      "description": "Hides join, boost and other system messages in chat. Pick which ones in settings.",
+      "author": "jaxman1306 (https://github.com/sugar-stained)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.cleanchat@1.0.0.zip",
+          "sha256": "1f6931a1c5d87b408e796c221e1df8ac897dfad8feccba1429cce44dd710f9bb",
+          "size": 1456,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "jaxman.cleanlinks": {
+      "name": "Clean Links",
+      "description": "Removes tracking junk from links you send, like ?si= and utm_, so they’re shorter and don’t track your friends.",
+      "author": "jaxman1306 (https://github.com/sugar-stained)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.cleanlinks@1.0.0.zip",
+          "sha256": "0291c6ab28bdac068718138a56b3b16d89246f3730f18d2b97bf046df1967d79",
+          "size": 2531,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "jaxman.customhomeicon": {
+      "name": "Custom Home Icon",
+      "description": "Swap the Discord logo on the home button (the one that opens your DMs) for any image from your phone or a link, animated GIFs included.",
+      "author": "jaxman1306 (https://github.com/sugar-stained)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.customhomeicon@1.0.0.zip",
+          "sha256": "3e7f697c096bcfbe40fab25e31de8256cab6b05df98e0d502c86400992b793c2",
+          "size": 3725,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "jaxman.exacttime": {
+      "name": "Exact Time",
+      "description": "Shows the full date and time on messages instead of Today or Yesterday.",
+      "author": "jaxman1306 (https://github.com/sugar-stained)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.exacttime@1.0.0.zip",
+          "sha256": "dc48574477e630f0a56d33b35dfcdff3e43f4168f0ca496008ab870c1a1cdd5e",
+          "size": 1667,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "jaxman.hidewords": {
+      "name": "Hide Words",
+      "description": "Hides messages with words you choose behind a spoiler. Tap to see them.",
+      "author": "jaxman1306 (https://github.com/sugar-stained)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.hidewords@1.0.0.zip",
+          "sha256": "9426d00b84e813945b9afc05a79890fa7d2d2b2035c425f93a15ebaa8d52d7c4",
+          "size": 1805,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "jaxman.linkcheck": {
+      "name": "Link Check",
+      "description": "Warns you before opening links that look like scams, like fake Nitro gifts and lookalike sites.",
+      "author": "jaxman1306 (https://github.com/sugar-stained)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.linkcheck@1.0.0.zip",
+          "sha256": "92c3c7d1831505089ab3a4f72f1e87d740435cf44f7c41b958eb0a37cfeb081a",
+          "size": 2809,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "jaxman.quiethours": {
+      "name": "Quiet Hours",
+      "description": "Turns on Do Not Disturb at the times you pick, and back off after.",
+      "author": "jaxman1306 (https://github.com/sugar-stained)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.quiethours@1.0.0.zip",
+          "sha256": "cacd566ce8c5f1730018a5d1c49b133c55fc11f0bbd42d2315ca1dbb6dc732a4",
+          "size": 1904,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "jaxman.recentactivity": {
+      "name": "Recent Activity",
+      "description": "Shows the PC-style Recent Activity cards on profiles (games, music, time ago, Trending and Marathon badges) using Discord's own built-in cards.",
+      "author": "jaxman1306 (https://github.com/sugar-stained)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.recentactivity@1.0.0.zip",
+          "sha256": "60af261d8cd40e27d30240fea3faf1a7d51751975801c0367430b58c297cd384",
+          "size": 1282,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "jaxman.shopsearch": {
+      "name": "Shop Search",
+      "description": "Adds a search button to the Discord Shop so you can find items by name instead of scrolling.",
+      "author": "jaxman1306 (https://github.com/sugar-stained)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.shopsearch@1.0.0.zip",
+          "sha256": "65b3f0a9fcb26cb59226a15c46d394abc9485ecb7df4ae0240e097a9039764ae",
+          "size": 3480,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "jaxman.smoothstickers": {
+      "name": "Smooth Stickers",
+      "description": "Stops the sticker picker from lagging. Animated stickers load lighter, or can sit still. Chat is not affected.",
+      "author": "jaxman1306 (https://github.com/sugar-stained)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.smoothstickers@1.0.0.zip",
+          "sha256": "ee3fb552177f355573812c550027bf721b51204d526b1605a635b69e25daab5c",
+          "size": 2668,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "jaxman.usertags": {
+      "name": "User Tags",
+      "description": "Give anyone your own tag, like Bestie or Owes me $5, and optionally show Owner, Admin and Mod tags. Only you see them.",
+      "author": "jaxman1306 (https://github.com/sugar-stained)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.usertags@1.0.0.zip",
+          "sha256": "0a44ab54dc8c8361b6a153eb4e0ff3f0d38dc333887319bebd5ba28ae023a3e6",
+          "size": 4929,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "jaxman.voicechanger": {
+      "name": "Voice Changer",
+      "description": "Change your voice in calls. Pick a voice or make your own.",
+      "author": "jaxman1306 (https://github.com/jaxman1306)",
+      "channels": {
+        "latest": "1.0.1"
+      },
+      "versions": {
+        "1.0.1": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.voicechanger@1.0.1.zip",
+          "sha256": "108ffb70c5725620cfb9e6b2da3cffa354c9a39e8db964dc5bcb24a3bd056316",
+          "size": 112846,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    }
+  }
+}
