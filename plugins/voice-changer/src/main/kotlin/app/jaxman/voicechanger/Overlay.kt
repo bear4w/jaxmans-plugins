@@ -66,7 +66,9 @@ object Overlay {
     fun problem(ctx: Context): String = when {
         !isOn(ctx) -> ""
         !Settings.canDrawOverlays(ctx) -> "Not allowed yet: turn on \"display over other apps\" for Discord"
-        else -> error
+        error.isNotEmpty() -> error
+        !inCall(ctx) -> "No call detected (audio mode ${audio(ctx).mode}, mic off)"
+        else -> ""
     }
 
     /** Removes it after any pending sync, for when the plugin is turned off. */
@@ -92,10 +94,16 @@ object Overlay {
         })
     }
 
-    /** Asks Android directly, so a call that began before the plugin loaded still counts. */
+    private fun audio(ctx: Context) = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+    /** Something is recording the mic right now, which Discord does during a call. */
+    private fun recording(ctx: Context) =
+        runCatching { audio(ctx).activeRecordingConfigurations.isNotEmpty() }.getOrDefault(false)
+
+    /** Some phones never switch to a call audio mode, so a live mic counts as a call too. */
     private fun inCall(ctx: Context): Boolean {
-        val mode = (ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager).mode
-        return mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_IN_CALL
+        val mode = audio(ctx).mode
+        return mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_IN_CALL || recording(ctx)
     }
 
     private fun wanted(ctx: Context) = isOn(ctx) && inCall(ctx) && Settings.canDrawOverlays(ctx)
