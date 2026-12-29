@@ -1,22 +1,24 @@
 package app.jaxman.voicechanger
 
-import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.media.AudioManager
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.DisplayMetrics
+import android.util.Log
+import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -27,115 +29,38 @@ import android.widget.SeekBar
 import android.widget.TextView
 import kotlin.math.abs
 
-/** Floating soundpad button shown over other apps during a call. */
+/**
+ * Floating soundpad button shown during a call.
+ * With "display over other apps" it floats over everything; without it, it still shows inside Discord.
+ */
 object Overlay {
     private const val PREFS = "jaxman.voicechanger.overlay"
+    private const val TAG = "JaxmanOverlay"
     private val main = Handler(Looper.getMainLooper())
+
+    /** Where a window gets added: over all apps, or only on top of Discord's own screen. */
+    private class Host(val wm: WindowManager, val type: Int, val token: IBinder?)
+
     private var view: View? = null
+    private var shownIn: Host? = null
     private var tick: Runnable? = null
-    private var x = 0
-    private var y = 300
+    private var guard: Runnable? = null
+    private var x = -1
+    private var y = -1
     private var expanded = false
     @Volatile private var error = ""
-    private var guard: Runnable? = null
-
-    /** Checks every second and puts the button back if Android or Discord dropped it. */
-    private fun keepAlive(app: Context) {
-        if (guard != null) return
-        var missed = 0
-        val r = object : Runnable {
-            override fun run() {
-                if (wanted(app)) {
-                    // Two misses in a row, so a window that is still attaching is left alone.
-                    missed = if (view?.isAttachedToWindow == true) 0 else missed + 1
-                    if (missed >= 2) {
-                        missed = 0
-                        if (expanded) panel(app) else bubble(app)
-                    }
-                } else if (view != null) {
-                    remove(app)
-                    expanded = false
-                }
-                main.postDelayed(this, 1000)
-            }
-        }
-        guard = r
-        main.postDelayed(r, 1000)
-    }
-
-    /** Why the button isn't showing, or "" when there's nothing wrong. */
-    fun problem(ctx: Context): String = when {
-        !isOn(ctx) -> ""
-        !Settings.canDrawOverlays(ctx) -> "Not allowed yet: turn on \"display over other apps\" for Discord"
-        error.isNotEmpty() -> error
-        !inCall(ctx) -> "No call detected (audio mode ${audio(ctx).mode}, mic off)"
-        else -> ""
-    }
-
-    /** Removes it after any pending sync, for when the plugin is turned off. */
-    fun shutdown(ctx: Context) {
-        val app = ctx.applicationContext
-        main.post {
-            guard?.let { main.removeCallbacks(it) }
-            guard = null
-            rebuild?.let { main.removeCallbacks(it) }
-            rebuild = null
-            callbacks?.let { app.unregisterComponentCallbacks(it) }
-            callbacks = null
-            expanded = false
-            remove(app)
-        }
-    }
-
-    private var callbacks: ComponentCallbacks? = null
-    private var rebuild: Runnable? = null
-
-    /** After a rotation, puts the small button back using the new screen size. */
-    private fun watch(app: Context) {
-        if (callbacks != null) return
-        val r = Runnable {
-            remove(app)
-            expanded = false
-            if (wanted(app)) bubble(app)
-        }
-        val c = object : ComponentCallbacks {
-            override fun onConfigurationChanged(c: Configuration) {
-                main.removeCallbacks(r)
-                main.postDelayed(r, 700)
-            }
-            override fun onLowMemory() {}
-        }
-        rebuild = r
-        callbacks = c
-        app.registerComponentCallbacks(c)
-    }
-
-    /** The real size of the screen right now. The app context's metrics can be out of date. */
-    @Suppress("DEPRECATION")
-    private fun screenSize(ctx: Context): Pair<Int, Int> =
-        if (Build.VERSION.SDK_INT >= 30) {
-            val r = wm(ctx).maximumWindowMetrics.bounds
-            r.width() to r.height()
-        } else {
-            val m = DisplayMetrics().also { wm(ctx).defaultDisplay.getRealMetrics(it) }
-            m.widthPixels to m.heightPixels
-        }
-
-    private fun audio(ctx: Context) = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-
-    /** Something is recording the mic right now, which Discord does during a call. */
-    private fun recording(ctx: Context) =
-        runCatching { audio(ctx).activeRecordingConfigurations.isNotEmpty() }.getOrDefault(false)
-
-    /** Some phones never switch to a call audio mode, so a live mic counts as a call too. */
-    private fun inCall(ctx: Context): Boolean {
-        val mode = audio(ctx).mode
-        return mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_IN_CALL || recording(ctx)
-    }
-
-    private fun wanted(ctx: Context) = isOn(ctx) && inCall(ctx) && Settings.canDrawOverlays(ctx)
 
     fun isOn(ctx: Context) = ctx.getSharedPreferences(PREFS, 0).getBoolean("on", false)
+
+    /** What the settings row says under the switch. "" keeps the default text. */
+    fun problem(ctx: Context): String = when {
+        !isOn(ctx) -> ""
+        !inCall(ctx) -> "No call detected (audio mode ${audio(ctx).mode}, mic off)"
+        error.isNotEmpty() -> error
+        !Settings.canDrawOverlays(ctx) -> "Shows only inside Discord until you allow \"display over other apps\""
+        view?.isShown == true -> "Button is on screen at $x, $y"
+        else -> "Adding the button\u2026"
+    }
 
     /** Returns "" on success, or what the user needs to do. */
     fun set(ctx: Context, on: Boolean): String {
@@ -147,76 +72,164 @@ object Overlay {
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
-            "Allow \"display over other apps\", then turn this on again"
+            "Allow \"display over other apps\" to use the button outside Discord"
         }.getOrElse { "Allow \"display over other apps\" for Discord in Android settings" }
     }
 
     fun sync(ctx: Context) {
         val app = ctx.applicationContext
         main.post {
-            watch(app)
-            keepAlive(app)
-            if (wanted(app)) {
-                if (view == null) bubble(app)
-            } else remove(app)
+            if (guard == null) {
+                val r = object : Runnable {
+                    override fun run() {
+                        refresh(app)
+                        main.postDelayed(this, 1000)
+                    }
+                }
+                guard = r
+                main.postDelayed(r, 1000)
+            }
+            refresh(app)
         }
+    }
+
+    /** Removes it after any pending sync, for when the plugin is turned off. */
+    fun shutdown(ctx: Context) {
+        val app = ctx.applicationContext
+        main.post {
+            guard?.let { main.removeCallbacks(it) }
+            guard = null
+            remove(app)
+        }
+    }
+
+    /** The one place that decides whether the window should exist. */
+    private fun refresh(app: Context) {
+        runCatching {
+            if (!isOn(app) || !inCall(app)) {
+                remove(app)
+                return
+            }
+            val v = view
+            val wantType = if (Settings.canDrawOverlays(app)) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                else WindowManager.LayoutParams.TYPE_APPLICATION_PANEL
+            // A window added a moment ago may not be attached yet, so only check attached ones.
+            val stale = v == null || shownIn?.type != wantType || (v.windowToken == null && !v.isLayoutRequested)
+            if (stale) {
+                if (expanded) panel(app) else bubble(app)
+            }
+        }.onFailure { fail("Overlay failed", it) }
+    }
+
+    private fun fail(what: String, e: Throwable) {
+        error = "$what: ${e.javaClass.simpleName}: ${e.message}"
+        Log.e(TAG, what, e)
+    }
+
+    private fun host(app: Context): Host? {
+        if (Settings.canDrawOverlays(app)) {
+            val type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            // Android 11+ wants overlay windows to come from a window context.
+            val ctx = if (Build.VERSION.SDK_INT >= 30) {
+                val display = (app.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
+                    .getDisplay(Display.DEFAULT_DISPLAY)
+                app.createDisplayContext(display).createWindowContext(type, null)
+            } else app
+            return Host(wm(ctx), type, null)
+        }
+        val act = VoicePanel.attachedActivity()?.takeIf { !it.isFinishing && !it.isDestroyed } ?: return null
+        val token = act.window?.decorView?.windowToken ?: return null
+        return Host(act.windowManager, WindowManager.LayoutParams.TYPE_APPLICATION_PANEL, token)
+    }
+
+    /** Swaps whatever is on screen for [v]. */
+    private fun show(app: Context, v: View, width: Int, height: Int, atX: Int, atY: Int): WindowManager.LayoutParams {
+        remove(app)
+        val h = host(app) ?: throw IllegalStateException("Discord's screen isn't ready")
+        val p = WindowManager.LayoutParams(
+            width, height, h.type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
+        ).also { it.gravity = Gravity.TOP or Gravity.START; it.x = atX; it.y = atY; it.token = h.token }
+        h.wm.addView(v, p)
+        view = v
+        shownIn = h
+        error = ""
+        return p
     }
 
     fun remove(ctx: Context) {
         tick?.let { main.removeCallbacks(it) }
         tick = null
-        view?.let { v -> runCatching { wm(ctx).removeViewImmediate(v) } }
+        val v = view
+        val h = shownIn
         view = null
+        shownIn = null
+        if (v != null && h != null) runCatching { h.wm.removeViewImmediate(v) }
+            .onFailure { Log.w(TAG, "remove failed", it) }
     }
 
-    private fun wm(ctx: Context) = ctx.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    /** The real size of the screen right now. */
+    @Suppress("DEPRECATION")
+    private fun screenSize(ctx: Context): Pair<Int, Int> {
+        val display = (ctx.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
+            .getDisplay(Display.DEFAULT_DISPLAY)
+        val m = DisplayMetrics().also { display.getRealMetrics(it) }
+        return m.widthPixels to m.heightPixels
+    }
 
-    private fun params(width: Int) = WindowManager.LayoutParams(
-        width, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
-    ).also { it.gravity = Gravity.TOP or Gravity.START; it.x = x; it.y = y }
+    private fun audio(ctx: Context) = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+    /** The setMode hook, the audio mode or a live mic: any one of them means a call. */
+    private fun inCall(ctx: Context): Boolean {
+        if (VoicePanel.isInCall) return true
+        val mode = audio(ctx).mode
+        return mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_IN_CALL ||
+            runCatching { audio(ctx).activeRecordingConfigurations.isNotEmpty() }.getOrDefault(false)
+    }
+
+    private fun wm(ctx: Context) = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
     private fun dp(ctx: Context, v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
 
     private fun round(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = radius.toFloat() }
 
     private fun bubble(ctx: Context) {
-        remove(ctx)
         expanded = false
-        // Keep it on screen after a rotation.
+        val size = dp(ctx, 56)
         val (sw, sh) = screenSize(ctx)
-        x = x.coerceIn(0, maxOf(0, sw - dp(ctx, 52)))
-        y = y.coerceIn(0, maxOf(0, sh - dp(ctx, 100)))
+        // First time: right edge, a third of the way down. Afterwards: where it was dragged, kept on screen.
+        if (x < 0) { x = sw - size - dp(ctx, 8); y = sh / 3 }
+        x = x.coerceIn(0, maxOf(0, sw - size))
+        y = y.coerceIn(0, maxOf(0, sh - size * 2))
         val b = TextView(ctx).apply {
             text = "\u266B"
             textSize = 22f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            background = round(ACCENT, dp(ctx, 26))
-            elevation = dp(ctx, 8).toFloat()
+            background = round(ACCENT, size / 2)
         }
-        val p = params(dp(ctx, 52)).also { it.height = dp(ctx, 52) }
-        var downX = 0f
-        var downY = 0f
-        var startX = 0
-        var startY = 0
-        b.setOnTouchListener { _, e ->
-            when (e.action) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startX = p.x; startY = p.y }
-                MotionEvent.ACTION_MOVE -> {
-                    p.x = startX + (e.rawX - downX).toInt()
-                    p.y = startY + (e.rawY - downY).toInt()
-                    x = p.x; y = p.y
-                    runCatching { wm(ctx).updateViewLayout(b, p) }
+        runCatching {
+            val p = show(ctx, b, size, size, x, y)
+            var downX = 0f
+            var downY = 0f
+            var dragged = false
+            b.setOnTouchListener { _, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { downX = e.rawX - p.x; downY = e.rawY - p.y; dragged = false }
+                    MotionEvent.ACTION_MOVE -> {
+                        val nx = (e.rawX - downX).toInt()
+                        val ny = (e.rawY - downY).toInt()
+                        if (dragged || abs(nx - p.x) > dp(ctx, 8) || abs(ny - p.y) > dp(ctx, 8)) {
+                            dragged = true
+                            p.x = nx; p.y = ny; x = nx; y = ny
+                            runCatching { shownIn?.wm?.updateViewLayout(b, p) }
+                        }
+                    }
+                    MotionEvent.ACTION_UP -> if (!dragged) panel(ctx)
                 }
-                MotionEvent.ACTION_UP ->
-                    if (abs(e.rawX - downX) < dp(ctx, 8) && abs(e.rawY - downY) < dp(ctx, 8)) panel(ctx)
+                true
             }
-            true
-        }
-        runCatching { wm(ctx).addView(b, p) }
-            .onSuccess { view = b; error = "" }
-            .onFailure { error = "Android blocked it: ${it.message}" }
+        }.onFailure { fail("Android blocked the button", it) }
     }
 
     private val ACCENT = Color.rgb(88, 101, 242)
@@ -257,12 +270,11 @@ object Overlay {
     private fun panel(ctx: Context) {
         runCatching { openPanel(ctx) }.onFailure {
             bubble(ctx)
-            error = "Couldn't open the soundpad: ${it.message}"
+            fail("Couldn't open the soundpad", it)
         }
     }
 
     private fun openPanel(ctx: Context) {
-        remove(ctx)
         expanded = true
         val (screenWidth, screenHeight) = screenSize(ctx)
         val wide = screenWidth > screenHeight
@@ -374,10 +386,11 @@ object Overlay {
             }
         }
 
-        val p = params(width).also { it.x = x.coerceIn(0, maxOf(0, screenWidth - width)); it.y = if (wide) dp(ctx, 8) else minOf(y, dp(ctx, 80)) }
-        wm(ctx).addView(box, p)
-        view = box
-        error = ""
+        show(
+            ctx, box, width, WindowManager.LayoutParams.WRAP_CONTENT,
+            x.coerceIn(0, maxOf(0, screenWidth - width)),
+            if (wide) dp(ctx, 8) else y.coerceIn(0, dp(ctx, 80)),
+        )
         tick = update
         update.run()
     }
