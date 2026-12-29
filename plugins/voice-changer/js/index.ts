@@ -44,6 +44,8 @@ type VcState = {
 	presets: { name: string; active: boolean }[]
 	music: Music
 	pads: Pad[]
+	last?: { index: number; name: string; positionMs: number; durationMs: number }
+	overlay: boolean
 }
 
 const call = (name: string, args: any[] = []): any => {
@@ -617,6 +619,53 @@ const parseTime = (t: string): number | null => {
 	return m ? Math.round((Number(m[1] ?? 0) * 60 + Number(m[2])) * 1000) : null
 }
 
+/** Draggable progress bar with the time on each side. */
+function SeekBar({ position, duration, onSeek }: { position: number; duration: number; onSeek: (ms: number) => void }) {
+	const width = React.useRef(1)
+	const [drag, setDrag] = React.useState(null as number | null)
+	const ratio = drag ?? (duration ? Math.min(1, position / duration) : 0)
+	const at = (e: any) => Math.min(1, Math.max(0, e.nativeEvent.locationX / width.current))
+	const View: any = ReactNative.View
+	const Text: any = ReactNative.Text
+	const time = { color: '#9a9ca3', fontSize: 13 }
+	return h(
+		View,
+		{ style: { paddingHorizontal: 16 } },
+		h(
+			View,
+			{
+				style: { height: 32, justifyContent: 'center' },
+				onLayout: (e: any) => {
+					width.current = e.nativeEvent.layout.width
+				},
+				onStartShouldSetResponder: () => duration > 0,
+				onResponderTerminationRequest: () => false,
+				onResponderGrant: (e: any) => setDrag(at(e)),
+				onResponderMove: (e: any) => setDrag(at(e)),
+				onResponderRelease: (e: any) => {
+					onSeek(Math.round(at(e) * duration))
+					setDrag(null)
+				},
+				onResponderTerminate: () => setDrag(null),
+			},
+			h(
+				View,
+				{ pointerEvents: 'none', style: { height: 8, borderRadius: 4, backgroundColor: '#80848e66' } },
+				h(View, { style: { height: 8, borderRadius: 4, width: `${ratio * 100}%`, backgroundColor: '#e8434a' } }),
+				h(View, {
+					style: { position: 'absolute', top: -6, left: `${ratio * 100}%`, marginLeft: -10, width: 20, height: 20, borderRadius: 10, backgroundColor: '#e8434a', borderWidth: 2, borderColor: '#ffffff' },
+				}),
+			),
+		),
+		h(
+			View,
+			{ style: { flexDirection: 'row', justifyContent: 'space-between' } },
+			h(Text, { style: time }, fmt(drag === null ? position : drag * duration)),
+			h(Text, { style: time }, fmt(duration)),
+		),
+	)
+}
+
 function SoundpadSheet() {
 	const [s, refresh] = useVc()
 	const [selected, setSelected] = React.useState(-1)
@@ -659,6 +708,24 @@ function SoundpadSheet() {
 		'Soundpad',
 		s.music.state !== 'Idle' ? `♪ ${s.music.title} · ${fmt(s.music.positionMs)}` : 'Tap a sound to play it into the call',
 		...rows,
+		s.last?.name ? h(SeekBar, { position: s.last.positionMs, duration: s.last.durationMs, onSeek: (ms: number) => pad('seek', ms) }) : null,
+		s.last?.name
+			? h(D.Button, {
+					text: s.music.state === 'Playing' ? 'Pause' : `Resume ${s.last.name}`,
+					variant: 'secondary',
+					onPress: () => (s.music.state === 'Idle' ? pad('resume') : call('music', ['pause'])),
+				})
+			: null,
+		h(
+			D.TableRowGroup,
+			null,
+			h(D.TableSwitchRow, {
+				label: 'Floating button',
+				subLabel: 'Opens the soundpad over other apps during a call',
+				value: s.overlay,
+				onValueChange: (on: boolean) => pad('overlay', on),
+			}),
+		),
 		chosen
 			? h(
 					D.TableRowGroup,
