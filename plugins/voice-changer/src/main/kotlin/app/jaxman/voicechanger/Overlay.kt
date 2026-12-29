@@ -11,10 +11,12 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.TextUtils
+import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -34,7 +36,6 @@ object Overlay {
     private var x = 0
     private var y = 300
     private var expanded = false
-    private var watching = false
     @Volatile private var error = ""
     private var guard: Runnable? = null
 
@@ -77,22 +78,48 @@ object Overlay {
         main.post {
             guard?.let { main.removeCallbacks(it) }
             guard = null
+            rebuild?.let { main.removeCallbacks(it) }
+            rebuild = null
+            callbacks?.let { app.unregisterComponentCallbacks(it) }
+            callbacks = null
+            expanded = false
             remove(app)
         }
     }
 
-    /** Rebuilds whatever is showing when the screen rotates or changes size. */
+    private var callbacks: ComponentCallbacks? = null
+    private var rebuild: Runnable? = null
+
+    /** After a rotation, puts the small button back using the new screen size. */
     private fun watch(app: Context) {
-        if (watching) return
-        watching = true
-        app.registerComponentCallbacks(object : ComponentCallbacks {
+        if (callbacks != null) return
+        val r = Runnable {
+            remove(app)
+            expanded = false
+            if (wanted(app)) bubble(app)
+        }
+        val c = object : ComponentCallbacks {
             override fun onConfigurationChanged(c: Configuration) {
-                // Wait a moment so the new screen size is in place.
-                main.postDelayed({ if (view != null) { if (expanded) panel(app) else bubble(app) } }, 250)
+                main.removeCallbacks(r)
+                main.postDelayed(r, 700)
             }
             override fun onLowMemory() {}
-        })
+        }
+        rebuild = r
+        callbacks = c
+        app.registerComponentCallbacks(c)
     }
+
+    /** The real size of the screen right now. The app context's metrics can be out of date. */
+    @Suppress("DEPRECATION")
+    private fun screenSize(ctx: Context): Pair<Int, Int> =
+        if (Build.VERSION.SDK_INT >= 30) {
+            val r = wm(ctx).maximumWindowMetrics.bounds
+            r.width() to r.height()
+        } else {
+            val m = DisplayMetrics().also { wm(ctx).defaultDisplay.getRealMetrics(it) }
+            m.widthPixels to m.heightPixels
+        }
 
     private fun audio(ctx: Context) = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
@@ -138,7 +165,7 @@ object Overlay {
     fun remove(ctx: Context) {
         tick?.let { main.removeCallbacks(it) }
         tick = null
-        view?.let { v -> runCatching { wm(ctx).removeView(v) } }
+        view?.let { v -> runCatching { wm(ctx).removeViewImmediate(v) } }
         view = null
     }
 
@@ -157,8 +184,9 @@ object Overlay {
         remove(ctx)
         expanded = false
         // Keep it on screen after a rotation.
-        x = x.coerceIn(0, maxOf(0, ctx.resources.displayMetrics.widthPixels - dp(ctx, 52)))
-        y = y.coerceIn(0, maxOf(0, ctx.resources.displayMetrics.heightPixels - dp(ctx, 52)))
+        val (sw, sh) = screenSize(ctx)
+        x = x.coerceIn(0, maxOf(0, sw - dp(ctx, 52)))
+        y = y.coerceIn(0, maxOf(0, sh - dp(ctx, 100)))
         val b = TextView(ctx).apply {
             text = "\u266B"
             textSize = 22f
@@ -225,12 +253,20 @@ object Overlay {
         })
     }
 
+    /** Opens the soundpad. If that fails, the button comes back and the reason is shown. */
     private fun panel(ctx: Context) {
+        runCatching { openPanel(ctx) }.onFailure {
+            bubble(ctx)
+            error = "Couldn't open the soundpad: ${it.message}"
+        }
+    }
+
+    private fun openPanel(ctx: Context) {
         remove(ctx)
         expanded = true
-        val screen = ctx.resources.displayMetrics
-        val wide = screen.widthPixels > screen.heightPixels
-        val width = minOf(dp(ctx, if (wide) 560 else 320), screen.widthPixels - dp(ctx, 16))
+        val (screenWidth, screenHeight) = screenSize(ctx)
+        val wide = screenWidth > screenHeight
+        val width = minOf(dp(ctx, if (wide) 560 else 320), screenWidth - dp(ctx, 16))
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 14))
@@ -259,7 +295,7 @@ object Overlay {
         }
         if (tiles.isEmpty()) grid.addView(label(ctx, "Add sounds in Discord first", 14f, MUTED))
         val rows = maxOf((tiles.size + 1) / 2, 1)
-        val room = screen.heightPixels - dp(ctx, if (wide) 100 else 340)
+        val room = screenHeight - dp(ctx, if (wide) 100 else 340)
         val gridHeight = minOf(dp(ctx, 58) * rows, dp(ctx, 232), maxOf(room, dp(ctx, 58)))
 
         val player = LinearLayout(ctx).apply {
@@ -338,11 +374,11 @@ object Overlay {
             }
         }
 
-        val p = params(width).also { it.x = x.coerceIn(0, maxOf(0, screen.widthPixels - width)); it.y = if (wide) dp(ctx, 8) else minOf(y, dp(ctx, 80)) }
-        if (runCatching { wm(ctx).addView(box, p) }.isSuccess) {
-            view = box
-            tick = update
-            update.run()
-        }
+        val p = params(width).also { it.x = x.coerceIn(0, maxOf(0, screenWidth - width)); it.y = if (wide) dp(ctx, 8) else minOf(y, dp(ctx, 80)) }
+        wm(ctx).addView(box, p)
+        view = box
+        error = ""
+        tick = update
+        update.run()
     }
 }
