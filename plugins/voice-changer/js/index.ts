@@ -621,9 +621,9 @@ const parseTime = (t: string): number | null => {
 	return m ? Math.round((Number(m[1] ?? 0) * 60 + Number(m[2])) * 1000) : null
 }
 
-const RED = '#e8434a'
-const CARD = '#1e1f25'
-const TILE = '#2b2d35'
+const RED = '#5865f2'
+const CARD = '#1e1f22'
+const TILE = '#2b2d31'
 
 /** Draggable progress bar with the time on each side. */
 function SeekBar({
@@ -756,23 +756,28 @@ function SoundpadSheet() {
 		}),
 	)
 	const tiles = pads.map((p, i) =>
-		Tap(
-			`p${i}`,
+		h(
+			ReactNative.Pressable as any,
 			{
-				width: '48.5%',
-				minHeight: 64,
-				padding: 10,
-				borderRadius: 18,
-				backgroundColor: TILE,
-				borderWidth: 2,
-				borderColor: selected === i ? RED : 'transparent',
+				key: `p${i}`,
+				onPress: () => {
+					setSelected(i)
+					pad('play', i)
+				},
+				style: ({ pressed }: any) => ({
+					width: '31.5%',
+					height: 92,
+					padding: 8,
+					borderRadius: 20,
+					alignItems: 'center',
+					justifyContent: 'center',
+					gap: 6,
+					backgroundColor: selected === i ? RED : TILE,
+					transform: [{ scale: pressed ? 0.95 : 1 }],
+				}),
 			},
-			p.name,
-			undefined,
-			() => {
-				setSelected(i)
-				pad('play', i)
-			},
+			h(Text, { style: { color: '#ffffff', fontSize: 20 } }, playing && last?.index === i ? '❚❚' : '♫'),
+			h(Text, { numberOfLines: 2, style: { color: '#ffffff', fontSize: 12, fontWeight: '600', textAlign: 'center' } }, p.name),
 		),
 	)
 	const pill = { flex: 1, height: 44, borderRadius: 22, paddingHorizontal: 12, backgroundColor: TILE }
@@ -782,6 +787,7 @@ function SoundpadSheet() {
 		h(
 			View,
 			{ style: { paddingHorizontal: 16, gap: 12 } },
+			h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', columnGap: '2.75%', rowGap: 10 } }, ...tiles),
 			player,
 			chosen
 				? h(
@@ -794,7 +800,6 @@ function SoundpadSheet() {
 					)
 				: null,
 			Tap('add', { height: 48, borderRadius: 24, backgroundColor: '#5865f2' }, '+ Add sound', undefined, () => pad('add')),
-			h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 } }, ...tiles),
 		),
 		h(
 			D.TableRowGroup,
