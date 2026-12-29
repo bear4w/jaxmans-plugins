@@ -65,6 +65,8 @@ object Soundpad {
     /** Moves the bar: seeks if that sound is loaded, otherwise starts it from there. */
     fun seek(ctx: Context, ms: Long) {
         val l = last(ctx)
+        @Suppress("NAME_SHADOWING")
+        val ms = ms.coerceAtLeast(list(ctx).optJSONObject(l.getInt("index"))?.optLong("startMs") ?: 0L)
         if (MusicPlayer.state != MusicPlayer.State.Idle && MusicPlayer.title == l.getString("name")) MusicPlayer.seek(ms)
         else play(ctx, l.getInt("index"), ms)
     }

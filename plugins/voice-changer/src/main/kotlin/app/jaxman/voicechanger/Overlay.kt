@@ -5,16 +5,17 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -104,11 +105,20 @@ object Overlay {
         if (runCatching { wm(ctx).addView(b, p) }.isSuccess) view = b
     }
 
-    private fun button(ctx: Context, label: String, onTap: () -> Unit) = Button(ctx).apply {
+    private val RED = Color.rgb(232, 67, 74)
+    private val CARD = Color.rgb(30, 31, 37)
+    private val TILE = Color.rgb(43, 45, 53)
+
+    /** A rounded tappable label. A plain TextView, so nothing gets clipped by button padding. */
+    private fun chip(ctx: Context, label: String, color: Int, radius: Int, onTap: () -> Unit) = TextView(ctx).apply {
         text = label
-        isAllCaps = false
+        textSize = 14f
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        gravity = Gravity.CENTER
         setTextColor(Color.WHITE)
-        background = round(Color.rgb(60, 62, 70), dp(ctx, 10))
+        setPadding(dp(ctx, 12), 0, dp(ctx, 12), 0)
+        background = round(color, dp(ctx, radius))
         setOnClickListener { onTap() }
     }
 
@@ -116,55 +126,99 @@ object Overlay {
         remove(ctx)
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(ctx, 12), dp(ctx, 12), dp(ctx, 12), dp(ctx, 12))
-            background = round(Color.argb(240, 30, 31, 36), dp(ctx, 16))
+            setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 16), dp(ctx, 16))
+            background = round(CARD, dp(ctx, 24))
         }
-        val margin = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(ctx, 6) }
+
+        val header = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(TextView(ctx).apply {
+            text = "Soundpad"
+            textSize = 17f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(chip(ctx, "\u2715", TILE, 16) { bubble(ctx) }, LinearLayout.LayoutParams(dp(ctx, 32), dp(ctx, 32)))
+        box.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(ctx, 10) })
+
         val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val pads = Soundpad.list(ctx)
-        for (i in 0 until pads.length()) {
-            list.addView(button(ctx, pads.getJSONObject(i).getString("name")) { Soundpad.play(ctx, i) }, margin)
+        val rows = (0 until pads.length()).map { i ->
+            chip(ctx, pads.getJSONObject(i).getString("name"), TILE, 12) { Soundpad.play(ctx, i) }.also {
+                list.addView(it, LinearLayout.LayoutParams(-1, dp(ctx, 40)).apply { bottomMargin = dp(ctx, 6) })
+            }
         }
-        if (pads.length() == 0) list.addView(TextView(ctx).apply { text = "Add sounds in Discord first"; setTextColor(Color.WHITE) })
-        box.addView(ScrollView(ctx).apply { addView(list) }, LinearLayout.LayoutParams(-1, dp(ctx, 160)))
+        if (rows.isEmpty()) list.addView(TextView(ctx).apply { text = "Add sounds in Discord first"; setTextColor(Color.LTGRAY) })
+        // Fits the screen in landscape games too.
+        val room = ctx.resources.displayMetrics.heightPixels - dp(ctx, 260)
+        val listHeight = minOf(dp(ctx, 46) * maxOf(rows.size, 1), dp(ctx, 230), maxOf(room, dp(ctx, 46)))
+        box.addView(ScrollView(ctx).apply { addView(list) }, LinearLayout.LayoutParams(-1, listHeight))
 
-        val time = TextView(ctx).apply { setTextColor(Color.LTGRAY) }
+        val name = TextView(ctx).apply {
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER
+        }
+        box.addView(name, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(ctx, 8) })
+
         var dragging = false
         val bar = SeekBar(ctx).apply {
-            progressTintList = ColorStateList.valueOf(Color.rgb(232, 67, 74))
-            thumbTintList = ColorStateList.valueOf(Color.rgb(232, 67, 74))
+            progressTintList = ColorStateList.valueOf(RED)
+            thumbTintList = ColorStateList.valueOf(Color.WHITE)
+            progressBackgroundTintList = ColorStateList.valueOf(Color.GRAY)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar, v: Int, fromUser: Boolean) {}
                 override fun onStartTrackingTouch(s: SeekBar) { dragging = true }
                 override fun onStopTrackingTouch(s: SeekBar) { dragging = false; Soundpad.seek(ctx, s.progress.toLong()) }
             })
         }
-        box.addView(time)
-        box.addView(bar, margin)
+        box.addView(bar, LinearLayout.LayoutParams(-1, dp(ctx, 36)))
 
-        val row = LinearLayout(ctx)
-        val cell = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(ctx, 4) }
-        row.addView(button(ctx, "Play / Pause") {
+        val times = LinearLayout(ctx)
+        val now = TextView(ctx).apply { textSize = 12f; setTextColor(Color.LTGRAY) }
+        val total = TextView(ctx).apply { textSize = 12f; setTextColor(Color.LTGRAY); gravity = Gravity.END }
+        times.addView(now, LinearLayout.LayoutParams(0, -2, 1f))
+        times.addView(total, LinearLayout.LayoutParams(0, -2, 1f))
+        box.addView(times)
+
+        fun jump(by: Long) = Soundpad.seek(ctx, Soundpad.last(ctx).getLong("positionMs") + by)
+        val controls = LinearLayout(ctx).apply { gravity = Gravity.CENTER }
+        fun control(label: String, color: Int, size: Int, onTap: () -> Unit) = chip(ctx, label, color, size / 2, onTap).also {
+            it.setPadding(0, 0, 0, 0)
+            controls.addView(it, LinearLayout.LayoutParams(dp(ctx, size), dp(ctx, size)).apply { marginStart = dp(ctx, 6); marginEnd = dp(ctx, 6) })
+        }
+        control("\u221210", TILE, 42) { jump(-10000) }
+        val play = control("\u25B6\uFE0E", RED, 54) {
             if (MusicPlayer.state == MusicPlayer.State.Idle) Soundpad.resume(ctx) else MusicPlayer.togglePause()
-        }, cell)
-        row.addView(button(ctx, "Stop") { MusicPlayer.stop() }, cell)
-        row.addView(button(ctx, "Close") { bubble(ctx) }, cell)
-        box.addView(row)
+        }
+        control("+10", TILE, 42) { jump(10000) }
+        control("\u25A0", TILE, 42) { MusicPlayer.stop() }
+        box.addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(ctx, 8) })
 
         fun fmt(ms: Long) = "%d:%02d".format(ms / 60000, ms / 1000 % 60)
+        var lit = -2
         val update = object : Runnable {
             override fun run() {
                 val l = Soundpad.last(ctx)
                 val dur = l.getLong("durationMs")
                 val pos = l.getLong("positionMs")
+                val index = l.getInt("index")
+                if (index != lit) {
+                    lit = index
+                    rows.forEachIndexed { i, row -> row.background = round(if (i == index) RED else TILE, dp(ctx, 12)) }
+                }
                 bar.max = dur.toInt()
                 if (!dragging) bar.progress = pos.toInt()
-                time.text = l.getString("name") + "   " + fmt(pos) + " / " + fmt(dur)
-                main.postDelayed(this, 400)
+                name.text = l.getString("name")
+                now.text = fmt(pos)
+                total.text = fmt(dur)
+                play.text = if (MusicPlayer.state == MusicPlayer.State.Playing) "\u275A\u275A" else "\u25B6\uFE0E"
+                main.postDelayed(this, 300)
             }
         }
         val width = minOf(dp(ctx, 300), ctx.resources.displayMetrics.widthPixels - dp(ctx, 16))
-        if (runCatching { wm(ctx).addView(box, params(width)) }.isSuccess) {
+        val p = params(width).also { it.x = minOf(x, ctx.resources.displayMetrics.widthPixels - width); it.y = minOf(y, dp(ctx, 80)) }
+        if (runCatching { wm(ctx).addView(box, p) }.isSuccess) {
             view = box
             tick = update
             update.run()
