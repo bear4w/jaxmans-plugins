@@ -32,6 +32,16 @@ object MusicPlayer {
         private set
 
     private var thread: Thread? = null
+    @Volatile private var seekTarget = -1L
+    /** Called as the position moves, so the soundpad can remember it. */
+    @Volatile var onProgress: (() -> Unit)? = null
+
+    fun seek(ms: Long) {
+        if (state == State.Idle) return
+        positionMs = ms
+        seekTarget = ms
+        runCatching { Native.musicClear() }
+    }
     @Volatile private var generation = 0
     var onChange: (() -> Unit)? = null
 
@@ -40,13 +50,15 @@ object MusicPlayer {
         runCatching { Native.musicVolume(volume) }
     }
 
-    fun play(ctx: Context, uri: Uri, label: String? = null, startMs: Long = 0, endMs: Long = 0) {
+    fun play(ctx: Context, uri: Uri, label: String? = null, startMs: Long = 0, endMs: Long = 0, fromMs: Long = 0) {
         stop()
         val gen = ++generation
         title = label ?: displayName(ctx, uri)
         error = null
-        positionMs = 0
+        positionMs = maxOf(fromMs, startMs)
         durationMs = 0
+        onProgress = null
+        seekTarget = if (fromMs > startMs) fromMs else -1L
         state = State.Playing
         runCatching { Native.musicVolume(volume) }
         val app = ctx.applicationContext
@@ -105,7 +117,19 @@ object MusicPlayer {
             val info = MediaCodec.BufferInfo()
             var inputDone = false
             var outputDone = false
+            var from = startMs
             while (!outputDone && gen == generation) {
+                val target = seekTarget
+                if (target >= 0) {
+                    seekTarget = -1L
+                    from = target
+                    extractor.seekTo(target * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                    codec.flush()
+                    inputDone = false
+                    resampler = Resampler(srcRate, outRate)
+                    runCatching { Native.musicClear() }
+                    local?.pause(); local?.flush(); local?.play()
+                }
                 if (state == State.Paused) { Thread.sleep(50); continue }
                 // Keep about half a second queued so the call never runs dry.
                 if (runCatching { Native.musicPending() }.getOrDefault(0) > outRate / 2) { Thread.sleep(20); continue }
@@ -143,12 +167,13 @@ object MusicPlayer {
                         positionMs = info.presentationTimeUs / 1000
                         // Time stamps: skip what's before the start, stop at the end.
                         if (endMs > 0 && positionMs >= endMs) outputDone = true
-                        else if (positionMs >= startMs) {
+                        else if (positionMs >= from) {
                             val samples = resampler.run(mono)
                             push(samples, gen)
                             local?.write(samples, 0, samples.size, AudioTrack.WRITE_NON_BLOCKING)
                         }
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
+                        onProgress?.invoke()
                         onChange?.invoke()
                     }
                 }

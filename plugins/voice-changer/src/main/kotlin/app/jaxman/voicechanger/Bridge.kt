@@ -39,6 +39,8 @@ object Bridge {
             .put("main", JSONArray(MAIN_DIAL.map { it.first }))
             .put("more", JSONArray(MORE_DIAL.map { it.first }))
             .put("presets", presets)
+            .put("last", if (act != null) Soundpad.last(act) else JSONObject())
+            .put("overlay", act != null && Overlay.isOn(act))
             .put("pads", if (act != null) Soundpad.list(act) else JSONArray())
             .put("music", JSONObject()
                 .put("state", MusicPlayer.state.name)
@@ -102,6 +104,9 @@ object Bridge {
             "edit" -> Soundpad.edit(act, i, str(args, 2), num(args, 3).toLong(), num(args, 4).toLong())
             "copy" -> if (!Soundpad.copy(act, i)) return "Your soundpad is full"
             "delete" -> Soundpad.delete(act, i)
+            "resume" -> Soundpad.resume(act)
+            "seek" -> Soundpad.seek(act, num(args, 1).toLong())
+            "overlay" -> return Overlay.set(act, bool(args, 1))
         }
         return ""
     }

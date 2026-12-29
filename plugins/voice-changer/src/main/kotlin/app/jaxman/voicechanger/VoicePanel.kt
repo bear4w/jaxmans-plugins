@@ -33,6 +33,7 @@ object VoicePanel {
         inCall = value
         val act = activityRef?.get() ?: return
         if (!value) { Monitor.setOn(act, false); MusicPlayer.stop() }
+        Overlay.sync(act)
     }
 
     fun update(new: VoiceState) {

@@ -47,10 +47,43 @@ object Soundpad {
         }.start()
     }
 
-    fun play(ctx: Context, i: Int) {
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, 0)
+
+    /** The last sound played and where it got to. Survives closing the app. */
+    fun last(ctx: Context): JSONObject = prefs(ctx).let { p ->
+        JSONObject().put("index", p.getInt("lastIndex", -1)).put("name", p.getString("lastName", ""))
+            .put("positionMs", p.getLong("lastPos", 0)).put("durationMs", p.getLong("lastDur", 0))
+    }
+
+    fun resume(ctx: Context) {
+        val l = last(ctx)
+        val pos = l.getLong("positionMs")
+        val dur = l.getLong("durationMs")
+        play(ctx, l.getInt("index"), if (dur > 0 && pos >= dur - 1000) 0 else pos)
+    }
+
+    /** Moves the bar: seeks if that sound is loaded, otherwise starts it from there. */
+    fun seek(ctx: Context, ms: Long) {
+        val l = last(ctx)
+        if (MusicPlayer.state != MusicPlayer.State.Idle && MusicPlayer.title == l.getString("name")) MusicPlayer.seek(ms)
+        else play(ctx, l.getInt("index"), ms)
+    }
+
+    fun play(ctx: Context, i: Int, fromMs: Long = 0) {
         val p = list(ctx).optJSONObject(i) ?: return
         val file = File(dir(ctx), p.getString("file"))
-        MusicPlayer.play(ctx, Uri.fromFile(file), p.getString("name"), p.optLong("startMs"), p.optLong("endMs"))
+        MusicPlayer.play(ctx, Uri.fromFile(file), p.getString("name"), p.optLong("startMs"), p.optLong("endMs"), fromMs)
+        val app = ctx.applicationContext
+        prefs(app).edit().putInt("lastIndex", i).putString("lastName", p.getString("name"))
+            .putLong("lastPos", maxOf(fromMs, p.optLong("startMs"))).putLong("lastDur", 0).apply()
+        var saved = 0L
+        MusicPlayer.onProgress = {
+            val now = System.currentTimeMillis()
+            if (now - saved > 500) {
+                saved = now
+                prefs(app).edit().putLong("lastPos", MusicPlayer.positionMs).putLong("lastDur", MusicPlayer.durationMs).apply()
+            }
+        }
     }
 
     @Synchronized
@@ -74,6 +107,7 @@ object Soundpad {
         val gone = pads.optJSONObject(i) ?: return
         pads.remove(i)
         save(ctx, pads)
+        prefs(ctx).edit().remove("lastIndex").remove("lastName").remove("lastPos").remove("lastDur").apply()
         val file = gone.getString("file")
         if ((0 until pads.length()).none { pads.getJSONObject(it).getString("file") == file }) File(dir(ctx), file).delete()
     }
