@@ -619,28 +619,39 @@ const parseTime = (t: string): number | null => {
 	return m ? Math.round((Number(m[1] ?? 0) * 60 + Number(m[2])) * 1000) : null
 }
 
+const RED = '#e8434a'
+const CARD = '#1e1f25'
+const TILE = '#2b2d35'
+
 /** Draggable progress bar with the time on each side. */
 function SeekBar({ position, duration, onSeek }: { position: number; duration: number; onSeek: (ms: number) => void }) {
 	const width = React.useRef(1)
+	const left = React.useRef(0)
 	const [drag, setDrag] = React.useState(null as number | null)
 	const ratio = drag ?? (duration ? Math.min(1, position / duration) : 0)
-	const at = (e: any) => Math.min(1, Math.max(0, e.nativeEvent.locationX / width.current))
+	const at = (e: any) => Math.min(1, Math.max(0, (e.nativeEvent.pageX - left.current) / width.current))
 	const View: any = ReactNative.View
 	const Text: any = ReactNative.Text
-	const time = { color: '#9a9ca3', fontSize: 13 }
+	const time = { color: '#a5a7b0', fontSize: 12 }
 	return h(
 		View,
-		{ style: { paddingHorizontal: 16 } },
+		null,
 		h(
 			View,
 			{
-				style: { height: 32, justifyContent: 'center' },
+				style: { height: 40, justifyContent: 'center' },
 				onLayout: (e: any) => {
 					width.current = e.nativeEvent.layout.width
 				},
 				onStartShouldSetResponder: () => duration > 0,
+				onMoveShouldSetResponder: () => duration > 0,
 				onResponderTerminationRequest: () => false,
-				onResponderGrant: (e: any) => setDrag(at(e)),
+				onResponderGrant: (e: any) => {
+					left.current = e.nativeEvent.pageX - e.nativeEvent.locationX
+					setDrag(at(e))
+					// true = the sheet's own scrolling and swiping must not take this touch over
+					return true
+				},
 				onResponderMove: (e: any) => setDrag(at(e)),
 				onResponderRelease: (e: any) => {
 					onSeek(Math.round(at(e) * duration))
@@ -650,72 +661,119 @@ function SeekBar({ position, duration, onSeek }: { position: number; duration: n
 			},
 			h(
 				View,
-				{ pointerEvents: 'none', style: { height: 8, borderRadius: 4, backgroundColor: '#80848e66' } },
-				h(View, { style: { height: 8, borderRadius: 4, width: `${ratio * 100}%`, backgroundColor: '#e8434a' } }),
+				{ pointerEvents: 'none', style: { height: 6, borderRadius: 3, backgroundColor: '#ffffff26' } },
+				h(View, { style: { height: 6, borderRadius: 3, width: `${ratio * 100}%`, backgroundColor: RED } }),
 				h(View, {
-					style: { position: 'absolute', top: -6, left: `${ratio * 100}%`, marginLeft: -10, width: 20, height: 20, borderRadius: 10, backgroundColor: '#e8434a', borderWidth: 2, borderColor: '#ffffff' },
+					style: { position: 'absolute', top: -6, left: `${ratio * 100}%`, marginLeft: -9, width: 18, height: 18, borderRadius: 9, backgroundColor: '#ffffff' },
 				}),
 			),
 		),
 		h(
 			View,
-			{ style: { flexDirection: 'row', justifyContent: 'space-between' } },
+			{ pointerEvents: 'none', style: { flexDirection: 'row', justifyContent: 'space-between' } },
 			h(Text, { style: time }, fmt(drag === null ? position : drag * duration)),
 			h(Text, { style: time }, fmt(duration)),
 		),
 	)
 }
 
+/** A rounded, tappable box. */
+const Tap = (key: string, style: any, label: string, textStyle: any, onPress: () => void) =>
+	h(
+		ReactNative.Pressable as any,
+		{ key, onPress, style: ({ pressed }: any) => [{ alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 }, style] },
+		h(ReactNative.Text as any, { numberOfLines: 2, style: [{ color: '#ffffff', textAlign: 'center', fontSize: 14, fontWeight: '600' }, textStyle] }, label),
+	)
+
+const round = (key: string, label: string, onPress: () => void, size = 46, color = TILE) =>
+	Tap(key, { width: size, height: size, borderRadius: size / 2, backgroundColor: color }, label, { fontSize: size > 50 ? 20 : 13 }, onPress)
+
 function SoundpadSheet() {
 	const [s, refresh] = useVc()
-	const [selected, setSelected] = React.useState(-1)
+	const [picked, setSelected] = React.useState(null as number | null)
 	if (!s) return Sheet('Soundpad', undefined)
+	const View: any = ReactNative.View
+	const Text: any = ReactNative.Text
 	const pad = (...args: any[]) => {
 		const err = call('soundpad', args)
 		if (err) toast(err)
 		refresh()
 	}
 	const pads = s.pads ?? []
-	const rows: any[] = []
-	for (let r = 0; r < pads.length; r += 2) {
-		rows.push(
-			h(
-				D.Stack,
-				{ key: `r${r}`, direction: 'horizontal', spacing: 8 },
-				...pads.slice(r, r + 2).map((p, n) =>
-					h(D.Button, {
-						key: `b${r + n}`,
-						text: p.name,
-						variant: selected === r + n ? 'primary' : 'secondary',
-						grow: true,
-						onPress: () => {
-							setSelected(r + n)
-							pad('play', r + n)
-						},
-					}),
-				),
-			),
-		)
-	}
+	const last = s.last
+	const selected = picked ?? last?.index ?? -1
 	const chosen = pads[selected]
-	const playing = !!chosen && s.music.state !== 'Idle' && s.music.title === chosen.name
+	const playing = s.music.state === 'Playing'
+	const position = last?.positionMs ?? 0
 	const remove = () => {
-		if (playing) call('music', ['stop'])
+		if (chosen && s.music.title === chosen.name) call('music', ['stop'])
 		pad('delete', selected)
 		setSelected(-1)
 	}
+	const player = h(
+		View,
+		{ style: { backgroundColor: CARD, borderRadius: 24, padding: 18 } },
+		h(Text, { numberOfLines: 1, style: { color: '#ffffff', fontSize: 17, fontWeight: '700', textAlign: 'center' } }, last?.name || 'Pick a sound'),
+		h(SeekBar, { position, duration: last?.durationMs ?? 0, onSeek: (ms: number) => pad('seek', ms) }),
+		h(
+			View,
+			{ style: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 8 } },
+			round('back', '−10', () => pad('seek', Math.max(0, position - 10000))),
+			round(
+				'play',
+				playing ? '❚❚' : '▶\uFE0E',
+				() => (s.music.state === 'Idle' ? pad('resume') : (call('music', ['pause']), refresh())),
+				64,
+				RED,
+			),
+			round('fwd', '+10', () => pad('seek', position + 10000)),
+			round('stop', '■', () => {
+				call('music', ['stop'])
+				refresh()
+			}),
+		),
+	)
+	const tiles = pads.map((p, i) =>
+		Tap(
+			`p${i}`,
+			{
+				width: '48.5%',
+				minHeight: 64,
+				padding: 10,
+				borderRadius: 18,
+				backgroundColor: TILE,
+				borderWidth: 2,
+				borderColor: selected === i ? RED : 'transparent',
+			},
+			p.name,
+			undefined,
+			() => {
+				setSelected(i)
+				pad('play', i)
+			},
+		),
+	)
+	const pill = { flex: 1, height: 44, borderRadius: 22, paddingHorizontal: 12, backgroundColor: TILE }
 	return Sheet(
 		'Soundpad',
-		s.music.state !== 'Idle' ? `♪ ${s.music.title} · ${fmt(s.music.positionMs)}` : 'Tap a sound to play it into the call',
-		...rows,
-		s.last?.name ? h(SeekBar, { position: s.last.positionMs, duration: s.last.durationMs, onSeek: (ms: number) => pad('seek', ms) }) : null,
-		s.last?.name
-			? h(D.Button, {
-					text: s.music.state === 'Playing' ? 'Pause' : `Resume ${s.last.name}`,
-					variant: 'secondary',
-					onPress: () => (s.music.state === 'Idle' ? pad('resume') : call('music', ['pause'])),
-				})
-			: null,
+		'Plays to everyone in your call',
+		h(
+			View,
+			{ style: { paddingHorizontal: 16, gap: 12 } },
+			player,
+			chosen
+				? h(
+						View,
+						{ style: { flexDirection: 'row', gap: 8 } },
+						Tap('times', pill, `✂\uFE0E ${fmt(chosen.startMs)} – ${chosen.endMs ? fmt(chosen.endMs) : 'end'}`, undefined, () =>
+							AlertActionCreators.openAlert('voice-changer-pad', h(PadAlert, { index: selected, pad: chosen, refresh, onDelete: remove })),
+						),
+						Tap('remove', pill, 'Remove', { color: '#ff7a80' }, remove),
+					)
+				: null,
+			Tap('add', { height: 48, borderRadius: 24, backgroundColor: '#5865f2' }, '+ Add sound', undefined, () => pad('add')),
+			h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 } }, ...tiles),
+		),
 		h(
 			D.TableRowGroup,
 			null,
@@ -725,25 +783,6 @@ function SoundpadSheet() {
 				value: s.overlay,
 				onValueChange: (on: boolean) => pad('overlay', on),
 			}),
-		),
-		chosen
-			? h(
-					D.TableRowGroup,
-					{ title: chosen.name },
-					h(D.TableRow, {
-						label: 'Start and end time',
-						subLabel: `${fmt(chosen.startMs)} to ${chosen.endMs ? fmt(chosen.endMs) : 'the end'}${playing && s.music.durationMs ? ` · full length ${fmt(s.music.durationMs)}` : ''}`,
-						arrow: true,
-						onPress: () => AlertActionCreators.openAlert('voice-changer-pad', h(PadAlert, { index: selected, pad: chosen, refresh, onDelete: remove })),
-					}),
-					h(D.TableRow, { label: 'Remove sound', onPress: remove }),
-				)
-			: null,
-		h(
-			D.Stack,
-			{ direction: 'horizontal', spacing: 8 },
-			h(D.Button, { text: 'Add sound', variant: 'primary', grow: true, onPress: () => pad('add') }),
-			h(D.Button, { text: 'Stop', variant: 'secondary', disabled: s.music.state === 'Idle', onPress: () => call('music', ['stop']) }),
 		),
 	)
 }
