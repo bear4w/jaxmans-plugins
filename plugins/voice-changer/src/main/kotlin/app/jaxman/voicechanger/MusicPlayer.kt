@@ -40,17 +40,17 @@ object MusicPlayer {
         runCatching { Native.musicVolume(volume) }
     }
 
-    fun play(ctx: Context, uri: Uri) {
+    fun play(ctx: Context, uri: Uri, label: String? = null, startMs: Long = 0, endMs: Long = 0) {
         stop()
         val gen = ++generation
-        title = displayName(ctx, uri)
+        title = label ?: displayName(ctx, uri)
         error = null
         positionMs = 0
         durationMs = 0
         state = State.Playing
         runCatching { Native.musicVolume(volume) }
         val app = ctx.applicationContext
-        thread = Thread({ decode(app, uri, gen) }, "VoiceChanger-Music").apply { isDaemon = true; start() }
+        thread = Thread({ decode(app, uri, gen, startMs, endMs) }, "VoiceChanger-Music").apply { isDaemon = true; start() }
         onChange?.invoke()
     }
 
@@ -77,7 +77,7 @@ object MusicPlayer {
         }
     }.getOrNull()?.substringBeforeLast('.') ?: "Song"
 
-    private fun decode(ctx: Context, uri: Uri, gen: Int) {
+    private fun decode(ctx: Context, uri: Uri, gen: Int, startMs: Long, endMs: Long) {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         var local: AudioTrack? = null
@@ -99,6 +99,8 @@ object MusicPlayer {
             var resampler = Resampler(srcRate, outRate)
 
             if (Monitor.headphonesConnected(ctx)) local = localTrack(outRate)
+
+            if (startMs > 0) extractor.seekTo(startMs * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
 
             val info = MediaCodec.BufferInfo()
             var inputDone = false
@@ -139,9 +141,13 @@ object MusicPlayer {
                         val mono = toMono(out, pcmEncoding, channels)
                         codec.releaseOutputBuffer(outIdx, false)
                         positionMs = info.presentationTimeUs / 1000
-                        val samples = resampler.run(mono)
-                        push(samples, gen)
-                        local?.write(samples, 0, samples.size, AudioTrack.WRITE_NON_BLOCKING)
+                        // Time stamps: skip what's before the start, stop at the end.
+                        if (endMs > 0 && positionMs >= endMs) outputDone = true
+                        else if (positionMs >= startMs) {
+                            val samples = resampler.run(mono)
+                            push(samples, gen)
+                            local?.write(samples, 0, samples.size, AudioTrack.WRITE_NON_BLOCKING)
+                        }
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
                         onChange?.invoke()
                     }

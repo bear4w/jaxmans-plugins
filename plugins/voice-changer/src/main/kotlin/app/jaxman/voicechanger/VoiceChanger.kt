@@ -45,13 +45,14 @@ val voiceChanger = plugin {
             override fun beforeHookedMethod(param: XC_MethodHook.MethodHookParam) {
                 val args = param.args
                 val code = args.firstOrNull { it is Int } as? Int ?: return
-                if (code != VoicePanel.PICK_SONG) return
+                if (code != VoicePanel.PICK_SONG && code != VoicePanel.PICK_SOUND) return
                 val ints = args.filterIsInstance<Int>()
                 val result = ints.getOrNull(1) ?: return
                 val data = args.firstOrNull { it is android.content.Intent } as? android.content.Intent
                 val uri = data?.data
                 if (result == android.app.Activity.RESULT_OK && uri != null) {
-                    MusicPlayer.play(param.thisObject as android.app.Activity, uri)
+                    val act = param.thisObject as android.app.Activity
+                    if (code == VoicePanel.PICK_SOUND) Soundpad.import(act, uri) else MusicPlayer.play(act, uri)
                 }
                 param.result = null // handled; don't pass our request code to Discord
             }
@@ -69,6 +70,7 @@ val voiceChanger = plugin {
         registerNativeMethod("$id.reset") { _ -> Bridge.reset(); "" }
         registerNativeMethod("$id.setMonitor") { args -> Bridge.setMonitor(args) }
         registerNativeMethod("$id.music") { args -> Bridge.music(args) }
+        registerNativeMethod("$id.soundpad") { args -> Bridge.soundpad(args) }
         registerNativeMethod("$id.presets") { args -> Bridge.presets(args) }
 
         registerNativeMethod("${manifest.id}.status") { _ ->

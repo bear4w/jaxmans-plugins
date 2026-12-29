@@ -10,6 +10,7 @@ import java.lang.ref.WeakReference
  */
 object VoicePanel {
     const val PICK_SONG = 0x7C51
+    const val PICK_SOUND = 0x7C52
     private var activityRef: WeakReference<Activity>? = null
     private var inCall = false
 
@@ -40,12 +41,12 @@ object VoicePanel {
         activityRef?.get()?.let { new.save(it) }
     }
 
-    fun pickSong(): Boolean {
+    fun pickSong(code: Int = PICK_SONG): Boolean {
         val act = activityRef?.get() ?: return false
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "audio/*"
         }
-        return runCatching { act.runOnUiThread { act.startActivityForResult(i, PICK_SONG) } }.isSuccess
+        return runCatching { act.runOnUiThread { act.startActivityForResult(i, code) } }.isSuccess
     }
 }

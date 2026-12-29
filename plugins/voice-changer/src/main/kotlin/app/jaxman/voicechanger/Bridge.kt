@@ -39,6 +39,7 @@ object Bridge {
             .put("main", JSONArray(MAIN_DIAL.map { it.first }))
             .put("more", JSONArray(MORE_DIAL.map { it.first }))
             .put("presets", presets)
+            .put("pads", if (act != null) Soundpad.list(act) else JSONArray())
             .put("music", JSONObject()
                 .put("state", MusicPlayer.state.name)
                 .put("title", MusicPlayer.title)
@@ -88,6 +89,19 @@ object Bridge {
             "pause" -> MusicPlayer.togglePause()
             "stop" -> MusicPlayer.stop()
             "volume" -> MusicPlayer.setVolume(num(args, 1))
+        }
+        return ""
+    }
+
+    fun soundpad(args: Any?): String {
+        val act = VoicePanel.attachedActivity() ?: return "Discord isn't ready yet"
+        val i = int(args, 1)
+        when (str(args, 0)) {
+            "add" -> if (!VoicePanel.pickSong(VoicePanel.PICK_SOUND)) return "Couldn't open the file picker"
+            "play" -> Soundpad.play(act, i)
+            "edit" -> Soundpad.edit(act, i, str(args, 2), num(args, 3).toLong(), num(args, 4).toLong())
+            "copy" -> if (!Soundpad.copy(act, i)) return "Your soundpad is full"
+            "delete" -> Soundpad.delete(act, i)
         }
         return ""
     }
