@@ -46,6 +46,7 @@ type VcState = {
 	pads: Pad[]
 	last?: { index: number; name: string; positionMs: number; durationMs: number }
 	overlay: boolean
+	loop: boolean
 }
 
 const call = (name: string, args: any[] = []): any => {
@@ -624,7 +625,13 @@ const CARD = '#1e1f25'
 const TILE = '#2b2d35'
 
 /** Draggable progress bar with the time on each side. */
-function SeekBar({ position, duration, onSeek }: { position: number; duration: number; onSeek: (ms: number) => void }) {
+function SeekBar({
+	position,
+	duration,
+	onSeek,
+	text = fmt,
+	end,
+}: { position: number; duration: number; onSeek: (value: number) => void; text?: (value: number) => string; end?: string }) {
 	const width = React.useRef(1)
 	const left = React.useRef(0)
 	const [drag, setDrag] = React.useState(null as number | null)
@@ -671,8 +678,8 @@ function SeekBar({ position, duration, onSeek }: { position: number; duration: n
 		h(
 			View,
 			{ pointerEvents: 'none', style: { flexDirection: 'row', justifyContent: 'space-between' } },
-			h(Text, { style: time }, fmt(drag === null ? position : drag * duration)),
-			h(Text, { style: time }, fmt(duration)),
+			h(Text, { style: time }, text(drag === null ? position : drag * duration)),
+			h(Text, { style: time }, end ?? fmt(duration)),
 		),
 	)
 }
@@ -732,6 +739,20 @@ function SoundpadSheet() {
 				refresh()
 			}),
 		),
+		h(
+			View,
+			{ style: { alignItems: 'center', marginTop: 12 } },
+			Tap('loop', { height: 36, borderRadius: 18, paddingHorizontal: 20, backgroundColor: s.loop ? RED : TILE }, s.loop ? '⟳ Loop on' : '⟳ Loop off', undefined, () =>
+				pad('loop', !s.loop),
+			),
+		),
+		h(SeekBar, {
+			position: Math.round(s.music.volume * 100),
+			duration: 200,
+			onSeek: (v: number) => pad('volume', v / 100),
+			text: (v: number) => `Volume ${Math.round(v)}%`,
+			end: '200%',
+		}),
 	)
 	const tiles = pads.map((p, i) =>
 		Tap(
