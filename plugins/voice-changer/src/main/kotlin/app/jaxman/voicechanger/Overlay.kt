@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.media.AudioManager
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -24,7 +25,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import kotlin.math.abs
 
-/** Floating soundpad button shown over other apps while its switch is on. */
+/** Floating soundpad button shown over other apps during a call. */
 object Overlay {
     private const val PREFS = "jaxman.voicechanger.overlay"
     private val main = Handler(Looper.getMainLooper())
@@ -35,6 +36,31 @@ object Overlay {
     private var expanded = false
     private var watching = false
     @Volatile private var error = ""
+    private var guard: Runnable? = null
+
+    /** Checks every second and puts the button back if Android or Discord dropped it. */
+    private fun keepAlive(app: Context) {
+        if (guard != null) return
+        var missed = 0
+        val r = object : Runnable {
+            override fun run() {
+                if (wanted(app)) {
+                    // Two misses in a row, so a window that is still attaching is left alone.
+                    missed = if (view?.isAttachedToWindow == true) 0 else missed + 1
+                    if (missed >= 2) {
+                        missed = 0
+                        if (expanded) panel(app) else bubble(app)
+                    }
+                } else if (view != null) {
+                    remove(app)
+                    expanded = false
+                }
+                main.postDelayed(this, 1000)
+            }
+        }
+        guard = r
+        main.postDelayed(r, 1000)
+    }
 
     /** Why the button isn't showing, or "" when there's nothing wrong. */
     fun problem(ctx: Context): String = when {
@@ -46,7 +72,11 @@ object Overlay {
     /** Removes it after any pending sync, for when the plugin is turned off. */
     fun shutdown(ctx: Context) {
         val app = ctx.applicationContext
-        main.post { remove(app) }
+        main.post {
+            guard?.let { main.removeCallbacks(it) }
+            guard = null
+            remove(app)
+        }
     }
 
     /** Rebuilds whatever is showing when the screen rotates or changes size. */
@@ -61,6 +91,14 @@ object Overlay {
             override fun onLowMemory() {}
         })
     }
+
+    /** Asks Android directly, so a call that began before the plugin loaded still counts. */
+    private fun inCall(ctx: Context): Boolean {
+        val mode = (ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager).mode
+        return mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_IN_CALL
+    }
+
+    private fun wanted(ctx: Context) = isOn(ctx) && inCall(ctx) && Settings.canDrawOverlays(ctx)
 
     fun isOn(ctx: Context) = ctx.getSharedPreferences(PREFS, 0).getBoolean("on", false)
 
@@ -82,7 +120,8 @@ object Overlay {
         val app = ctx.applicationContext
         main.post {
             watch(app)
-            if (isOn(app) && Settings.canDrawOverlays(app)) {
+            keepAlive(app)
+            if (wanted(app)) {
                 if (view == null) bubble(app)
             } else remove(app)
         }
