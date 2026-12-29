@@ -1,8 +1,10 @@
 package app.jaxman.voicechanger
 
+import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -30,6 +32,21 @@ object Overlay {
     private var tick: Runnable? = null
     private var x = 0
     private var y = 300
+    private var expanded = false
+    private var watching = false
+
+    /** Rebuilds whatever is showing when the screen rotates or changes size. */
+    private fun watch(app: Context) {
+        if (watching) return
+        watching = true
+        app.registerComponentCallbacks(object : ComponentCallbacks {
+            override fun onConfigurationChanged(c: Configuration) {
+                // Wait a moment so the new screen size is in place.
+                main.postDelayed({ if (view != null) { if (expanded) panel(app) else bubble(app) } }, 250)
+            }
+            override fun onLowMemory() {}
+        })
+    }
 
     fun isOn(ctx: Context) = ctx.getSharedPreferences(PREFS, 0).getBoolean("on", false)
 
@@ -50,6 +67,7 @@ object Overlay {
     fun sync(ctx: Context) {
         val app = ctx.applicationContext
         main.post {
+            watch(app)
             if (isOn(app) && VoicePanel.isInCall && Settings.canDrawOverlays(app)) {
                 if (view == null) bubble(app)
             } else remove(app)
@@ -76,6 +94,10 @@ object Overlay {
 
     private fun bubble(ctx: Context) {
         remove(ctx)
+        expanded = false
+        // Keep it on screen after a rotation.
+        x = x.coerceIn(0, maxOf(0, ctx.resources.displayMetrics.widthPixels - dp(ctx, 52)))
+        y = y.coerceIn(0, maxOf(0, ctx.resources.displayMetrics.heightPixels - dp(ctx, 52)))
         val b = TextView(ctx).apply {
             text = "\u266A"
             textSize = 24f
@@ -131,6 +153,9 @@ object Overlay {
 
     private fun panel(ctx: Context) {
         remove(ctx)
+        expanded = true
+        val screen = ctx.resources.displayMetrics
+        val wide = screen.widthPixels > screen.heightPixels
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 16), dp(ctx, 16))
@@ -159,7 +184,7 @@ object Overlay {
         }
         if (rows.isEmpty()) list.addView(TextView(ctx).apply { text = "Add sounds in Discord first"; setTextColor(Color.LTGRAY) })
         // Fits the screen in landscape games too.
-        val room = ctx.resources.displayMetrics.heightPixels - dp(ctx, 310)
+        val room = screen.heightPixels - dp(ctx, if (wide) 130 else 310)
         val listHeight = minOf(dp(ctx, 46) * maxOf(rows.size, 1), dp(ctx, 230), maxOf(room, dp(ctx, 46)))
         box.addView(ScrollView(ctx).apply { addView(list) }, LinearLayout.LayoutParams(-1, listHeight))
 
@@ -252,8 +277,20 @@ object Overlay {
                 main.postDelayed(this, 300)
             }
         }
-        val width = minOf(dp(ctx, 300), ctx.resources.displayMetrics.widthPixels - dp(ctx, 16))
-        val p = params(width).also { it.x = minOf(x, ctx.resources.displayMetrics.widthPixels - width); it.y = minOf(y, dp(ctx, 80)) }
+        // Landscape: sounds on the left, player on the right, so nothing runs off the bottom.
+        if (wide) {
+            val children = (0 until box.childCount).map { box.getChildAt(it) }
+            box.removeAllViews()
+            box.orientation = LinearLayout.HORIZONTAL
+            val left = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            val right = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            val split = children.indexOf(name)
+            children.forEachIndexed { i, child -> (if (i < split) left else right).addView(child) }
+            box.addView(left, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(ctx, 14) })
+            box.addView(right, LinearLayout.LayoutParams(dp(ctx, 270), -2))
+        }
+        val width = minOf(dp(ctx, if (wide) 540 else 300), screen.widthPixels - dp(ctx, 16))
+        val p = params(width).also { it.x = x.coerceIn(0, maxOf(0, screen.widthPixels - width)); it.y = if (wide) dp(ctx, 8) else minOf(y, dp(ctx, 80)) }
         if (runCatching { wm(ctx).addView(box, p) }.isSuccess) {
             view = box
             tick = update
