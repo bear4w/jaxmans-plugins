@@ -42,6 +42,7 @@ object Bridge {
             .put("loop", MusicPlayer.loop)
             .put("last", if (act != null) Soundpad.last(act) else JSONObject())
             .put("overlay", act != null && Overlay.isOn(act))
+            .put("overlayProblem", act?.let { Overlay.sync(it); Overlay.problem(it) } ?: "")
             .put("pads", if (act != null) Soundpad.list(act) else JSONArray())
             .put("music", JSONObject()
                 .put("state", MusicPlayer.state.name)

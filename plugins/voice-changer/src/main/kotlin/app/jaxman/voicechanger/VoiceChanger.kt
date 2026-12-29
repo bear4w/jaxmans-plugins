@@ -87,7 +87,7 @@ val voiceChanger = plugin {
         Native.apply(VoiceSettings())
         MusicPlayer.stop()
         VoicePanel.setInCall(false)
-        VoicePanel.attachedActivity()?.let { Overlay.remove(it) }
+        VoicePanel.attachedActivity()?.let { Overlay.shutdown(it) }
         log.i("Voice Changer unloaded")
     }
 }

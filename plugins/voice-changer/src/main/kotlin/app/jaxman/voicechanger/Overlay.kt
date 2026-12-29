@@ -24,7 +24,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import kotlin.math.abs
 
-/** Floating soundpad button shown over other apps while you're in a call. */
+/** Floating soundpad button shown over other apps while its switch is on. */
 object Overlay {
     private const val PREFS = "jaxman.voicechanger.overlay"
     private val main = Handler(Looper.getMainLooper())
@@ -34,6 +34,20 @@ object Overlay {
     private var y = 300
     private var expanded = false
     private var watching = false
+    @Volatile private var error = ""
+
+    /** Why the button isn't showing, or "" when there's nothing wrong. */
+    fun problem(ctx: Context): String = when {
+        !isOn(ctx) -> ""
+        !Settings.canDrawOverlays(ctx) -> "Not allowed yet: turn on \"display over other apps\" for Discord"
+        else -> error
+    }
+
+    /** Removes it after any pending sync, for when the plugin is turned off. */
+    fun shutdown(ctx: Context) {
+        val app = ctx.applicationContext
+        main.post { remove(app) }
+    }
 
     /** Rebuilds whatever is showing when the screen rotates or changes size. */
     private fun watch(app: Context) {
@@ -68,7 +82,7 @@ object Overlay {
         val app = ctx.applicationContext
         main.post {
             watch(app)
-            if (isOn(app) && VoicePanel.isInCall && Settings.canDrawOverlays(app)) {
+            if (isOn(app) && Settings.canDrawOverlays(app)) {
                 if (view == null) bubble(app)
             } else remove(app)
         }
@@ -124,7 +138,9 @@ object Overlay {
             }
             true
         }
-        if (runCatching { wm(ctx).addView(b, p) }.isSuccess) view = b
+        runCatching { wm(ctx).addView(b, p) }
+            .onSuccess { view = b; error = "" }
+            .onFailure { error = "Android blocked it: ${it.message}" }
     }
 
     private val ON = Color.WHITE
