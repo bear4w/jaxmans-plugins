@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.DisplayMetrics
@@ -44,6 +45,8 @@ object Overlay {
     @Volatile private var view: View? = null
     @Volatile private var step = "not started"
     @Volatile private var runs = 0
+    private var addedAt = 0L
+    @Volatile private var failed = 0
     private var shownIn: Host? = null
     private var tick: Runnable? = null
     private var guard: Runnable? = null
@@ -60,13 +63,14 @@ object Overlay {
         !inCall(ctx) -> "No call detected (audio mode ${audio(ctx).mode}, mic off)"
         error.isNotEmpty() -> error
         !Settings.canDrawOverlays(ctx) -> "Shows only inside Discord until you allow \"display over other apps\""
-        view?.isShown == true -> "Button is on screen at $x, $y"
-        else -> "Not shown yet. step=$step, runs=$runs, view=${view != null}, attached=${view?.isAttachedToWindow}, visibility=${view?.windowVisibility}"
+        view?.isShown == true -> if (failed < 2) "Button is on screen at $x, $y" else "Button is shown only inside Discord (the over-apps window never attached)"
+        else -> "Not shown yet. step=$step, runs=$runs, view=${view != null}, attached=${view?.isAttachedToWindow}, failed=$failed, waiting=${view?.isLayoutRequested}, parent=${view?.parent != null}, age=${SystemClock.uptimeMillis() - addedAt}ms"
     }
 
     /** Returns "" on success, or what the user needs to do. */
     fun set(ctx: Context, on: Boolean): String {
         ctx.getSharedPreferences(PREFS, 0).edit().putBoolean("on", on).apply()
+        failed = 0
         sync(ctx)
         if (!on || Settings.canDrawOverlays(ctx)) return ""
         return runCatching {
@@ -80,7 +84,6 @@ object Overlay {
 
     fun sync(ctx: Context) {
         val app = ctx.applicationContext
-        step = "queued"
         val job = Runnable {
             if (guard == null) {
                 val r = object : Runnable {
@@ -122,7 +125,13 @@ object Overlay {
             val wantType = if (Settings.canDrawOverlays(app)) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 else WindowManager.LayoutParams.TYPE_APPLICATION_PANEL
             // A window added a moment ago may not be attached yet, so only check attached ones.
-            val stale = v == null || shownIn?.type != wantType || (v.windowToken == null && !v.isLayoutRequested)
+            // Added but never attached after 2 seconds counts as a failed try.
+            val dead = v != null && !v.isAttachedToWindow && SystemClock.uptimeMillis() - addedAt > 2000
+            if (dead) failed++
+            if (v?.isAttachedToWindow == true && shownIn?.type == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY) failed = 0
+            // After two failed tries the button goes inside Discord's own window instead.
+            val typeChanged = failed < 2 && shownIn?.type != wantType
+            val stale = v == null || dead || typeChanged
             if (stale) {
                 if (expanded) panel(app) else bubble(app)
             }
@@ -135,7 +144,7 @@ object Overlay {
     }
 
     private fun host(app: Context): Host? {
-        if (Settings.canDrawOverlays(app)) {
+        if (Settings.canDrawOverlays(app) && failed < 2) {
             val type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             return Host(wm(app), type, null)
         }
@@ -158,6 +167,7 @@ object Overlay {
         step = "added"
         view = v
         shownIn = h
+        addedAt = SystemClock.uptimeMillis()
         error = ""
         return p
     }
