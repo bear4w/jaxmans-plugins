@@ -1,0 +1,146 @@
+package app.jaxman.voicechanger
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Methods the JS sheet calls. Everything goes in and out as plain values or JSON text. */
+object Bridge {
+    private fun num(args: Any?, i: Int): Float = ((args as? List<*>)?.getOrNull(i) as? Number)?.toFloat() ?: 0f
+    private fun int(args: Any?, i: Int): Int = ((args as? List<*>)?.getOrNull(i) as? Number)?.toInt() ?: 0
+    private fun str(args: Any?, i: Int): String = (args as? List<*>)?.getOrNull(i)?.toString() ?: ""
+    private fun bool(args: Any?, i: Int): Boolean = (args as? List<*>)?.getOrNull(i) == true
+
+    /** Everything the sheet needs to draw itself. */
+    fun state(): String {
+        val s = VoicePanel.state
+        val act = VoicePanel.attachedActivity()
+        val voices = JSONArray()
+        PRESETS.forEach { voices.put(it.label) }
+        val presets = JSONArray()
+        if (act != null) CustomPresets.load(act).forEach { c ->
+            presets.put(JSONObject().put("name", c.name).put("active", CustomPresets.same(c.state, s)))
+        }
+        return JSONObject()
+            .put("preset", s.preset)
+            .put("title", if (s.preset == 0) "Normal voice" else s.base.label)
+            .put("extras", s.extrasText())
+            .put("pitchTweak", s.pitchTweak.toDouble())
+            .put("formantTweak", s.formantTweak.toDouble())
+            .put("distortion", s.distortion.toDouble())
+            .put("volume", s.volume.toDouble())
+            .put("robot", s.robot)
+            .put("fx", JSONArray(s.fx.map { it.toDouble() }))
+            .put("fxNames", JSONArray(FX_NAMES))
+            .put("bass", s.bass.toDouble())
+            .put("treble", s.treble.toDouble())
+            .put("baseRobot", s.base.robot)
+            .put("monitor", Monitor.on)
+            .put("voices", voices)
+            .put("main", JSONArray(MAIN_DIAL.map { it.first }))
+            .put("more", JSONArray(MORE_DIAL.map { it.first }))
+            .put("presets", presets)
+            .put("loop", MusicPlayer.loop)
+            .put("last", if (act != null) Soundpad.last(act) else JSONObject())
+            .put("overlay", act != null && Overlay.isOn(act))
+            .put("overlayProblem", act?.let { Overlay.sync(it); Overlay.problem(it) } ?: "")
+            .put("pads", if (act != null) Soundpad.list(act) else JSONArray())
+            .put("music", JSONObject()
+                .put("state", MusicPlayer.state.name)
+                .put("title", MusicPlayer.title)
+                .put("positionMs", MusicPlayer.positionMs)
+                .put("durationMs", MusicPlayer.durationMs)
+                .put("volume", MusicPlayer.volume.toDouble())
+                .put("error", MusicPlayer.error ?: ""))
+            .toString()
+    }
+
+    fun setPreset(args: Any?) {
+        val i = int(args, 0).coerceIn(0, PRESETS.size - 1)
+        // "Off" means fully off: slider changes, effects and bass/treble are cleared too.
+        VoicePanel.update(if (i == 0) VoiceState() else VoicePanel.state.copy(preset = i))
+    }
+
+    fun setTweak(args: Any?) {
+        val s = VoicePanel.state
+        val v = num(args, 1)
+        VoicePanel.update(
+            when (str(args, 0)) {
+                "pitch" -> s.copy(pitchTweak = v.coerceIn(-12f, 12f))
+                "formant" -> s.copy(formantTweak = v.coerceIn(-40f, 40f))
+                "distortion" -> s.copy(distortion = v.coerceIn(0f, 1f))
+                "volume" -> s.copy(volume = v.coerceIn(0f, 2f))
+                "robot" -> s.copy(robot = bool(args, 1))
+                "fx" -> s.copy(fx = s.fx.toMutableList().also { l -> int(args, 1).let { i -> if (i in l.indices) l[i] = num(args, 2).coerceIn(0f, 1f) } })
+                "bass" -> s.copy(bass = v.coerceIn(-12f, 12f))
+                "treble" -> s.copy(treble = v.coerceIn(-12f, 12f))
+                "clearFx" -> s.copy(fx = NO_FX, bass = 0f, treble = 0f)
+                else -> s
+            },
+        )
+    }
+
+    fun reset() = VoicePanel.update(VoiceState())
+
+    /** Returns "" on success, or a message explaining why it couldn't turn on. */
+    fun setMonitor(args: Any?): String {
+        val act = VoicePanel.attachedActivity() ?: return "Discord isn't ready yet"
+        return if (Monitor.setOn(act, bool(args, 0))) "" else "Connect headphones first, so your voice doesn't echo into the call."
+    }
+
+    fun music(args: Any?): String {
+        when (str(args, 0)) {
+            "pick" -> if (!VoicePanel.pickSong()) return "Couldn't open the file picker"
+            "pause" -> MusicPlayer.togglePause()
+            "stop" -> MusicPlayer.stop()
+            "volume" -> VoicePanel.attachedActivity()?.let { Soundpad.setVolume(it, num(args, 1)) }
+        }
+        return ""
+    }
+
+    fun soundpad(args: Any?): String {
+        val act = VoicePanel.attachedActivity() ?: return "Discord isn't ready yet"
+        val i = int(args, 1)
+        when (str(args, 0)) {
+            "add" -> if (!VoicePanel.pickSong(VoicePanel.PICK_SOUND)) return "Couldn't open the file picker"
+            "play" -> Soundpad.play(act, i)
+            "edit" -> Soundpad.edit(act, i, str(args, 2), num(args, 3).toLong(), num(args, 4).toLong())
+            "copy" -> if (!Soundpad.copy(act, i)) return "Your soundpad is full"
+            "delete" -> Soundpad.delete(act, i)
+            "resume" -> Soundpad.resume(act)
+            "loop" -> Soundpad.setLoop(act, bool(args, 1))
+            "volume" -> Soundpad.setVolume(act, num(args, 1))
+            "seek" -> Soundpad.seek(act, num(args, 1).toLong())
+            "overlay" -> return Overlay.set(act, bool(args, 1))
+        }
+        return ""
+    }
+
+    fun presets(args: Any?): String {
+        val act = VoicePanel.attachedActivity() ?: return "Discord isn't ready yet"
+        val list = CustomPresets.load(act)
+        val i = int(args, 1)
+        when (str(args, 0)) {
+            "apply" -> list.getOrNull(i)?.let { VoicePanel.update(it.state) }
+            "delete" -> if (i in list.indices) { list.removeAt(i); CustomPresets.save(act, list) }
+            "share" -> return list.getOrNull(i)?.let { ShareCode.encode(it) } ?: ""
+            "save" -> {
+                val name = str(args, 1).trim().take(16).ifEmpty { "Preset ${list.size + 1}" }
+                list.removeAll { it.name.equals(name, ignoreCase = true) }
+                if (list.size >= CustomPresets.MAX) return "error:You can save up to ${CustomPresets.MAX} presets. Hold one to delete it."
+                list += CustomPreset(name, VoicePanel.state)
+                CustomPresets.save(act, list)
+                return name
+            }
+            "import" -> {
+                val p = ShareCode.decode(str(args, 1)) ?: return "error:That's not a voice code. It should start with VC1. or VC2."
+                list.removeAll { it.name.equals(p.name, ignoreCase = true) }
+                if (list.size >= CustomPresets.MAX) return "error:You can save up to ${CustomPresets.MAX} presets. Hold one to delete it."
+                list += p
+                CustomPresets.save(act, list)
+                VoicePanel.update(p.state)
+                return p.name
+            }
+        }
+        return ""
+    }
+}
