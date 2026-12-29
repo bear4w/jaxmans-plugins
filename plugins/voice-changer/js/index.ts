@@ -46,6 +46,7 @@ type VcState = {
 	pads: Pad[]
 	last?: { index: number; name: string; positionMs: number; durationMs: number }
 	overlay: boolean
+	overlayProblem?: string
 	loop: boolean
 }
 
@@ -800,7 +801,7 @@ function SoundpadSheet() {
 			null,
 			h(D.TableSwitchRow, {
 				label: 'Floating button',
-				subLabel: 'Opens the soundpad over other apps during a call',
+				subLabel: s.overlayProblem || 'Opens the soundpad over other apps',
 				value: s.overlay,
 				onValueChange: (on: boolean) => pad('overlay', on),
 			}),
