@@ -330,7 +330,7 @@
       "description": "Change your voice in calls. Pick a voice or make your own.",
       "author": "jaxman1306 (https://github.com/jaxman1306)",
       "channels": {
-        "latest": "1.0.2"
+        "latest": "1.1.0"
       },
       "versions": {
         "1.0.1": {
@@ -350,6 +350,19 @@
           "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.voicechanger@1.0.2.zip",
           "sha256": "87039048b2819103baf4c74cf47693322f24b1bc5e73a7152b96930a0390dd4a",
           "size": 112846,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.1.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.voicechanger@1.1.0.zip",
+          "sha256": "c257d94e71a6382c02b5f230197fe5ef8a29ef8f795c30377cbcba4994f99ee5",
+          "size": 116862,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
