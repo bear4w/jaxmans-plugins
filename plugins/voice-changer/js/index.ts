@@ -619,7 +619,7 @@ const parseTime = (t: string): number | null => {
 
 function SoundpadSheet() {
 	const [s, refresh] = useVc()
-	const [editing, setEditing] = React.useState(false)
+	const [selected, setSelected] = React.useState(-1)
 	if (!s) return Sheet('Soundpad', undefined)
 	const pad = (...args: any[]) => {
 		const err = call('soundpad', args)
@@ -636,34 +636,53 @@ function SoundpadSheet() {
 				...pads.slice(r, r + 2).map((p, n) =>
 					h(D.Button, {
 						key: `b${r + n}`,
-						text: editing ? `✎ ${p.name}` : p.name,
-						variant: 'secondary',
+						text: p.name,
+						variant: selected === r + n ? 'primary' : 'secondary',
 						grow: true,
-						onPress: () =>
-							editing
-								? AlertActionCreators.openAlert('voice-changer-pad', h(PadAlert, { index: r + n, pad: p, refresh }))
-								: pad('play', r + n),
+						onPress: () => {
+							setSelected(r + n)
+							pad('play', r + n)
+						},
 					}),
 				),
 			),
 		)
 	}
+	const chosen = pads[selected]
+	const playing = !!chosen && s.music.state !== 'Idle' && s.music.title === chosen.name
+	const remove = () => {
+		if (playing) call('music', ['stop'])
+		pad('delete', selected)
+		setSelected(-1)
+	}
 	return Sheet(
 		'Soundpad',
 		s.music.state !== 'Idle' ? `♪ ${s.music.title} · ${fmt(s.music.positionMs)}` : 'Tap a sound to play it into the call',
 		...rows,
+		chosen
+			? h(
+					D.TableRowGroup,
+					{ title: chosen.name },
+					h(D.TableRow, {
+						label: 'Start and end time',
+						subLabel: `${fmt(chosen.startMs)} to ${chosen.endMs ? fmt(chosen.endMs) : 'the end'}${playing && s.music.durationMs ? ` · full length ${fmt(s.music.durationMs)}` : ''}`,
+						arrow: true,
+						onPress: () => AlertActionCreators.openAlert('voice-changer-pad', h(PadAlert, { index: selected, pad: chosen, refresh, onDelete: remove })),
+					}),
+					h(D.TableRow, { label: 'Remove sound', onPress: remove }),
+				)
+			: null,
 		h(
 			D.Stack,
 			{ direction: 'horizontal', spacing: 8 },
 			h(D.Button, { text: 'Add sound', variant: 'primary', grow: true, onPress: () => pad('add') }),
-			h(D.Button, { text: editing ? 'Done' : 'Edit', variant: 'secondary', disabled: !pads.length, onPress: () => setEditing(!editing) }),
 			h(D.Button, { text: 'Stop', variant: 'secondary', disabled: s.music.state === 'Idle', onPress: () => call('music', ['stop']) }),
 		),
 	)
 }
 
 /** Rename a pad, set its start and end time, copy it or delete it. */
-function PadAlert({ index, pad, refresh }: { index: number; pad: Pad; refresh: () => void }) {
+function PadAlert({ index, pad, refresh, onDelete }: { index: number; pad: Pad; refresh: () => void; onDelete: () => void }) {
 	const [name, setName] = React.useState(pad.name)
 	const [start, setStart] = React.useState(pad.startMs ? fmt(pad.startMs) : '')
 	const [end, setEnd] = React.useState(pad.endMs ? fmt(pad.endMs) : '')
@@ -695,7 +714,10 @@ function PadAlert({ index, pad, refresh }: { index: number; pad: Pad; refresh: (
 			{ spacing: 8 },
 			h(D.AlertActionButton, { text: 'Save', variant: 'primary', onPress: save }),
 			h(D.AlertActionButton, { text: 'Make a copy', variant: 'secondary', onPress: () => run('copy', index) }),
-			h(D.AlertActionButton, { text: 'Delete', variant: 'destructive', onPress: () => run('delete', index) }),
+			h(D.AlertActionButton, { text: 'Delete', variant: 'destructive', onPress: () => {
+				onDelete()
+				close()
+			} }),
 			h(D.AlertActionButton, { text: 'Cancel', variant: 'secondary', onPress: close }),
 		),
 	})
