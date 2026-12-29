@@ -39,6 +39,7 @@ object Bridge {
             .put("main", JSONArray(MAIN_DIAL.map { it.first }))
             .put("more", JSONArray(MORE_DIAL.map { it.first }))
             .put("presets", presets)
+            .put("loop", MusicPlayer.loop)
             .put("last", if (act != null) Soundpad.last(act) else JSONObject())
             .put("overlay", act != null && Overlay.isOn(act))
             .put("pads", if (act != null) Soundpad.list(act) else JSONArray())
@@ -90,7 +91,7 @@ object Bridge {
             "pick" -> if (!VoicePanel.pickSong()) return "Couldn't open the file picker"
             "pause" -> MusicPlayer.togglePause()
             "stop" -> MusicPlayer.stop()
-            "volume" -> MusicPlayer.setVolume(num(args, 1))
+            "volume" -> VoicePanel.attachedActivity()?.let { Soundpad.setVolume(it, num(args, 1)) }
         }
         return ""
     }
@@ -105,6 +106,8 @@ object Bridge {
             "copy" -> if (!Soundpad.copy(act, i)) return "Your soundpad is full"
             "delete" -> Soundpad.delete(act, i)
             "resume" -> Soundpad.resume(act)
+            "loop" -> Soundpad.setLoop(act, bool(args, 1))
+            "volume" -> Soundpad.setVolume(act, num(args, 1))
             "seek" -> Soundpad.seek(act, num(args, 1).toLong())
             "overlay" -> return Overlay.set(act, bool(args, 1))
         }

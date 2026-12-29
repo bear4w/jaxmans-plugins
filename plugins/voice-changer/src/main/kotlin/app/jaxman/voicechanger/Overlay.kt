@@ -81,7 +81,7 @@ object Overlay {
             textSize = 24f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            background = round(Color.rgb(232, 67, 74), dp(ctx, 28))
+            background = round(CARD, dp(ctx, 26)).apply { setStroke(dp(ctx, 2), Color.WHITE) }
         }
         val p = params(dp(ctx, 52)).also { it.height = dp(ctx, 52) }
         var downX = 0f
@@ -105,11 +105,18 @@ object Overlay {
         if (runCatching { wm(ctx).addView(b, p) }.isSuccess) view = b
     }
 
-    private val RED = Color.rgb(232, 67, 74)
-    private val CARD = Color.rgb(30, 31, 37)
-    private val TILE = Color.rgb(43, 45, 53)
+    private val ON = Color.WHITE
+    private val CARD = Color.argb(240, 8, 8, 9)
+    private val LINE = Color.argb(38, 255, 255, 255)
+    private val TILE = Color.argb(20, 255, 255, 255)
 
     /** A rounded tappable label. A plain TextView, so nothing gets clipped by button padding. */
+    /** White when active (black text), otherwise a faint outlined box. */
+    private fun paint(v: TextView, on: Boolean, radius: Int) {
+        v.background = round(if (on) ON else TILE, dp(v.context, radius)).apply { if (!on) setStroke(dp(v.context, 1), LINE) }
+        v.setTextColor(if (on) Color.BLACK else Color.WHITE)
+    }
+
     private fun chip(ctx: Context, label: String, color: Int, radius: Int, onTap: () -> Unit) = TextView(ctx).apply {
         text = label
         textSize = 14f
@@ -127,29 +134,32 @@ object Overlay {
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 16), dp(ctx, 16))
-            background = round(CARD, dp(ctx, 24))
+            background = round(CARD, dp(ctx, 12)).apply { setStroke(dp(ctx, 1), LINE) }
         }
 
         val header = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(TextView(ctx).apply {
-            text = "Soundpad"
-            textSize = 17f
+            text = "SOUNDPAD"
+            textSize = 12f
+            letterSpacing = 0.14f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(chip(ctx, "\u2715", TILE, 16) { bubble(ctx) }, LinearLayout.LayoutParams(dp(ctx, 32), dp(ctx, 32)))
+        header.addView(chip(ctx, "\u2715", TILE, 6) { bubble(ctx) }, LinearLayout.LayoutParams(dp(ctx, 32), dp(ctx, 32)))
         box.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(ctx, 10) })
+        box.addView(View(ctx).apply { setBackgroundColor(LINE) }, LinearLayout.LayoutParams(-1, dp(ctx, 1)).apply { bottomMargin = dp(ctx, 10) })
 
         val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val pads = Soundpad.list(ctx)
         val rows = (0 until pads.length()).map { i ->
-            chip(ctx, pads.getJSONObject(i).getString("name"), TILE, 12) { Soundpad.play(ctx, i) }.also {
+            chip(ctx, pads.getJSONObject(i).getString("name"), TILE, 8) { Soundpad.play(ctx, i) }.also {
+                it.gravity = Gravity.CENTER_VERTICAL or Gravity.START
                 list.addView(it, LinearLayout.LayoutParams(-1, dp(ctx, 40)).apply { bottomMargin = dp(ctx, 6) })
             }
         }
         if (rows.isEmpty()) list.addView(TextView(ctx).apply { text = "Add sounds in Discord first"; setTextColor(Color.LTGRAY) })
         // Fits the screen in landscape games too.
-        val room = ctx.resources.displayMetrics.heightPixels - dp(ctx, 260)
+        val room = ctx.resources.displayMetrics.heightPixels - dp(ctx, 310)
         val listHeight = minOf(dp(ctx, 46) * maxOf(rows.size, 1), dp(ctx, 230), maxOf(room, dp(ctx, 46)))
         box.addView(ScrollView(ctx).apply { addView(list) }, LinearLayout.LayoutParams(-1, listHeight))
 
@@ -163,7 +173,7 @@ object Overlay {
 
         var dragging = false
         val bar = SeekBar(ctx).apply {
-            progressTintList = ColorStateList.valueOf(RED)
+            progressTintList = ColorStateList.valueOf(ON)
             thumbTintList = ColorStateList.valueOf(Color.WHITE)
             progressBackgroundTintList = ColorStateList.valueOf(Color.GRAY)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -185,15 +195,41 @@ object Overlay {
         val controls = LinearLayout(ctx).apply { gravity = Gravity.CENTER }
         fun control(label: String, color: Int, size: Int, onTap: () -> Unit) = chip(ctx, label, color, size / 2, onTap).also {
             it.setPadding(0, 0, 0, 0)
-            controls.addView(it, LinearLayout.LayoutParams(dp(ctx, size), dp(ctx, size)).apply { marginStart = dp(ctx, 6); marginEnd = dp(ctx, 6) })
+            controls.addView(it, LinearLayout.LayoutParams(dp(ctx, size), dp(ctx, size)).apply { marginStart = dp(ctx, 4); marginEnd = dp(ctx, 4) })
         }
         control("\u221210", TILE, 42) { jump(-10000) }
-        val play = control("\u25B6\uFE0E", RED, 54) {
+        val play = control("\u25B6\uFE0E", TILE, 54) {
             if (MusicPlayer.state == MusicPlayer.State.Idle) Soundpad.resume(ctx) else MusicPlayer.togglePause()
         }
+        paint(play, true, 27)
         control("+10", TILE, 42) { jump(10000) }
         control("\u25A0", TILE, 42) { MusicPlayer.stop() }
+        val loop = control("\u27F3", TILE, 42) {}
+        paint(loop, MusicPlayer.loop, 21)
+        loop.setOnClickListener {
+            Soundpad.setLoop(ctx, !MusicPlayer.loop)
+            paint(loop, MusicPlayer.loop, 21)
+        }
         box.addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(ctx, 8) })
+
+        val percent = TextView(ctx).apply { textSize = 12f; setTextColor(Color.LTGRAY) }
+        fun showVolume(v: Int) { percent.text = "Volume $v%" }
+        showVolume((MusicPlayer.volume * 100).toInt())
+        val volume = SeekBar(ctx).apply {
+            max = 200
+            progress = (MusicPlayer.volume * 100).toInt()
+            progressTintList = ColorStateList.valueOf(ON)
+            thumbTintList = ColorStateList.valueOf(Color.WHITE)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar, v: Int, fromUser: Boolean) {
+                    if (fromUser) { Soundpad.setVolume(ctx, v / 100f); showVolume(v) }
+                }
+                override fun onStartTrackingTouch(s: SeekBar) {}
+                override fun onStopTrackingTouch(s: SeekBar) {}
+            })
+        }
+        box.addView(percent, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(ctx, 8) })
+        box.addView(volume, LinearLayout.LayoutParams(-1, dp(ctx, 32)))
 
         fun fmt(ms: Long) = "%d:%02d".format(ms / 60000, ms / 1000 % 60)
         var lit = -2
@@ -205,7 +241,7 @@ object Overlay {
                 val index = l.getInt("index")
                 if (index != lit) {
                     lit = index
-                    rows.forEachIndexed { i, row -> row.background = round(if (i == index) RED else TILE, dp(ctx, 12)) }
+                    rows.forEachIndexed { i, row -> paint(row, i == index, 8) }
                 }
                 bar.max = dur.toInt()
                 if (!dragging) bar.progress = pos.toInt()

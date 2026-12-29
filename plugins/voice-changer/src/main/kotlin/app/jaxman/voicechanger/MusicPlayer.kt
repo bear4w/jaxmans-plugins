@@ -32,6 +32,7 @@ object MusicPlayer {
         private set
 
     private var thread: Thread? = null
+    @Volatile var loop = false
     @Volatile private var seekTarget = -1L
     /** Called as the position moves, so the soundpad can remember it. */
     @Volatile var onProgress: (() -> Unit)? = null
@@ -173,6 +174,14 @@ object MusicPlayer {
                             local?.write(samples, 0, samples.size, AudioTrack.WRITE_NON_BLOCKING)
                         }
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
+                        // Loop: go back to the start without clearing the queue, so there's no gap.
+                        if (outputDone && loop) {
+                            outputDone = false
+                            inputDone = false
+                            from = startMs
+                            extractor.seekTo(startMs * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                            codec.flush()
+                        }
                         onProgress?.invoke()
                         onChange?.invoke()
                     }

@@ -55,6 +55,22 @@ object Soundpad {
             .put("positionMs", p.getLong("lastPos", 0)).put("durationMs", p.getLong("lastDur", 0))
     }
 
+    /** Loop and volume are remembered between app restarts. */
+    fun restore(ctx: Context) {
+        MusicPlayer.loop = prefs(ctx).getBoolean("loop", false)
+        MusicPlayer.setVolume(prefs(ctx).getFloat("volume", 0.6f))
+    }
+
+    fun setLoop(ctx: Context, on: Boolean) {
+        MusicPlayer.loop = on
+        prefs(ctx).edit().putBoolean("loop", on).apply()
+    }
+
+    fun setVolume(ctx: Context, v: Float) {
+        MusicPlayer.setVolume(v)
+        prefs(ctx).edit().putFloat("volume", MusicPlayer.volume).apply()
+    }
+
     fun resume(ctx: Context) {
         val l = last(ctx)
         val pos = l.getLong("positionMs")

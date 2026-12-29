@@ -25,6 +25,7 @@ object VoicePanel {
         activityRef = WeakReference(activity)
         state = VoiceState.load(activity)
         Native.apply(settings)
+        Soundpad.restore(activity)
         // AI Princess was removed: wipe its saved Fish key and voice ID from the phone.
         activity.getSharedPreferences("jaxman.voicechanger.ai", 0).edit().clear().apply()
     }
