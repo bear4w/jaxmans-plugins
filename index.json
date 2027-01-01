@@ -187,6 +187,32 @@
         }
       }
     },
+    "jaxman.iphoneemojis": {
+      "name": "iPhone Emojis",
+      "description": "Shows Apple-style emojis in Discord.",
+      "author": "bear4w (https://github.com/bear4w)",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/jaxmans-plugins/pool/jaxman.iphoneemojis@1.0.0.zip",
+          "sha256": "3b2ba04091daab5f318afb52973f13148ac81bac79dc1360e23a8f0c220efbe7",
+          "size": 21015649,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "valenced.api.themes": {
+              "version": "*"
+            },
+            "discord": {
+              "version": ">=352.2"
+            }
+          }
+        }
+      }
+    },
     "jaxman.linkcheck": {
       "name": "Link Check",
       "description": "Warns you before opening links that look like scams, like fake Nitro gifts and lookalike sites.",
