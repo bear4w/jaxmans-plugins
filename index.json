@@ -3,6 +3,34 @@
   "name": "bear4w's Plugins",
   "description": "Voice Changer, Custom Home Icon, Recent Activity, Birthdays, Shop Search, Smooth Stickers, User Tags, Activity Players, Clean Links, Link Check, Clean Chat, Calm GIFs, Quiet Hours, Hide Words and Exact Time for Valenced.",
   "plugins": {
+    "bear4w.messagelogger": {
+      "name": "Message Logger (Saved)",
+      "description": "Keep deleted messages, attachments, and edit history.",
+      "author": "Palm <629368283354628116> (https://github.com/sponsors/PalmDevs \"Donations\") (https://palmdevs.me \"Website\") (https://github.com/PalmDevs \"GitHub\")",
+      "contributors": [
+        "bear4w (https://github.com/bear4w)",
+        "hieuxyz <994819569795485747> (https://github.com/hieuxyz00 \"GitHub\")"
+      ],
+      "icon": "ChatXIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://bear4w.github.io/bear4ws-plugins/pool/bear4w.messagelogger@1.0.0.zip",
+          "sha256": "b3f87c80eee9bf570e82be97b2fd5c39565769cba1ea39eee4635ab1160ae0d9",
+          "size": 23455,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": ">=358.15"
+            }
+          }
+        }
+      }
+    },
     "jaxman.activityplayers": {
       "name": "Activity Players",
       "description": "See who's in an activity (like Wordle): hold the channel and tap See who's playing, or tap the activity icon.",
