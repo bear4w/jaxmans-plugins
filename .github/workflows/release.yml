@@ -71,6 +71,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.READ_PACKAGES_TOKEN || github.token }} # For Gradle to download the API dependency.
 
+      - name: Add the theme script
+        if: steps.plan.outputs.count != '0'
+        run: |
+          bun --bun run build --plugins-dir themes iphone-emojis
+          zip -j build/dist/jaxman.iphoneemojis@*.zip themes/iphone-emojis/build/js/index.js
+
       - name: Publish to the pool
         if: steps.plan.outputs.count != '0'
         run: .github/scripts/publish-pool.sh
