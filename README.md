@@ -2,7 +2,7 @@
 
 Modified fork of jaxman1306's plugins, maintained by bear4w since January 2027.
 
-Repo link for Valenced: `https://bear4w.github.io/jaxmans-plugins/index.json`
+Repo link for Valenced: `https://bear4w.github.io/bear4ws-plugins/index.json`
 
 Use that link, not this GitHub page's link. The GitHub page link gives an "Unexpected JSON token" error in Valenced.
 
