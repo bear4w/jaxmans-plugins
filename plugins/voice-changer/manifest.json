@@ -4,7 +4,8 @@
 	"name": "Voice Changer",
 	"description": "Change your voice in calls. Pick a voice or make your own.",
 	"author": "jaxman1306 (https://github.com/jaxman1306)",
-	"version": "1.7.4",
+	"contributors": ["bear4w (https://github.com/bear4w)"],
+	"version": "1.7.5",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
