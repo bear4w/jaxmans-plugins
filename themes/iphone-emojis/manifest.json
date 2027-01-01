@@ -1,0 +1,14 @@
+{
+	"format": 1,
+	"id": "jaxman.iphoneemojis",
+	"name": "iPhone Emojis",
+	"description": "Shows Apple-style emojis in Discord.",
+	"author": "bear4w (https://github.com/bear4w)",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": { "version": ">=1 <2" },
+		"valenced.api.themes": { "version": "*" },
+		"discord": { "version": ">=352.2" }
+	},
+	"dist": { "script": "index.js" }
+}
