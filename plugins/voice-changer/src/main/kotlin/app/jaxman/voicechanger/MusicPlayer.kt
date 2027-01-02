@@ -8,7 +8,10 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
+import android.widget.Toast
 import java.nio.ByteOrder
 
 /**
@@ -115,6 +118,9 @@ object MusicPlayer {
 
             if (startMs > 0) extractor.seekTo(startMs * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
 
+            var stuckPending = -1
+            var stuckSince = 0L
+            var warned = false
             val info = MediaCodec.BufferInfo()
             var inputDone = false
             var outputDone = false
@@ -133,7 +139,20 @@ object MusicPlayer {
                 }
                 if (state == State.Paused) { Thread.sleep(50); continue }
                 // Keep about half a second queued so the call never runs dry.
-                if (runCatching { Native.musicPending() }.getOrDefault(0) > outRate / 2) { Thread.sleep(20); continue }
+                val pending = runCatching { Native.musicPending() }.getOrDefault(0)
+                if (pending > outRate / 2) {
+                    // A queue that never shrinks means nothing is reading the mic, so say so.
+                    val now = System.currentTimeMillis()
+                    if (pending != stuckPending) { stuckPending = pending; stuckSince = now }
+                    else if (!warned && now - stuckSince > 3000) {
+                        warned = true
+                        val recorders = runCatching { Native.recorders() }.getOrDefault(-1)
+                        val text = "Song can't play: your mic isn't being read. Unmute, or force stop Discord and rejoin. (recorders $recorders)"
+                        Handler(Looper.getMainLooper()).post { Toast.makeText(ctx, text, Toast.LENGTH_LONG).show() }
+                    }
+                    Thread.sleep(20)
+                    continue
+                }
 
                 if (!inputDone) {
                     val inIdx = codec.dequeueInputBuffer(10000)
