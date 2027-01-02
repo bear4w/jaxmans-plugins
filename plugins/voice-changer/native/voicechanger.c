@@ -488,7 +488,7 @@ static int java_prepare(int rate) {
     return voice_active(&g_javaVoice.p);
 }
 
-static void java_run_f(float *s, int n, int ch, int rate) {
+static void java_voice_f(float *s, int n, int ch, int rate) {
     if (!java_prepare(rate)) return;
     if (voice_tracks_pitch(&g_javaVoice)) {
         for (int i = 0; i < n; i += ch) voice_listen(&g_javaVoice, s[i]);
@@ -498,7 +498,7 @@ static void java_run_f(float *s, int n, int ch, int rate) {
     atomic_fetch_add(&g_javaBuffers, 1);
 }
 
-static void java_run_16(int16_t *s, int n, int ch, int rate) {
+static void java_voice_16(int16_t *s, int n, int ch, int rate) {
     if (!java_prepare(rate)) return;
     if (voice_tracks_pitch(&g_javaVoice)) {
         for (int i = 0; i < n; i += ch) voice_listen(&g_javaVoice, s[i] / 32768.f);
@@ -510,6 +510,26 @@ static void java_run_16(int16_t *s, int n, int ch, int rate) {
         s[i] = (int16_t)(v * 32767.f);
     }
     atomic_fetch_add(&g_javaBuffers, 1);
+}
+
+// Play into call for phones where the mic comes through the Java recorder. Runs with any voice, or none.
+static void java_music(void *buf, SLuint32 bytes, int isFloat, int ch, int rate) {
+    static Recorder j;
+    j.channels = ch;
+    j.rate = rate;
+    j.bits = isFloat ? 32 : 16;
+    j.isFloat = isFloat;
+    music_mix(&j, buf, bytes);
+}
+
+static void java_run_f(float *s, int n, int ch, int rate) {
+    java_voice_f(s, n, ch, rate);
+    java_music(s, (SLuint32)n * 4, 1, ch, rate);
+}
+
+static void java_run_16(int16_t *s, int n, int ch, int rate) {
+    java_voice_16(s, n, ch, rate);
+    java_music(s, (SLuint32)n * 2, 0, ch, rate);
 }
 
 JNIEXPORT void JNICALL Java_app_jaxman_voicechanger_Native_processShorts(JNIEnv *env, jclass cls, jshortArray arr,
